@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { LockKeyhole, ShieldCheck } from 'lucide-react';
 import { getSupabase } from '../../utils/supabaseClient';
 import { saveSession } from '../../utils/authSession';
+import { ROLES } from '../../utils/accessControl';
+import { useTranslation } from '../../context/LanguageContext';
 import GlassCard from '../common/GlassCard';
 
 export default function LoginPage({ onLoginSuccess, onOpenPairing, theme, initialMode = 'signin' }) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,28 +21,9 @@ export default function LoginPage({ onLoginSuccess, onOpenPairing, theme, initia
     setIsSubmitting(true);
 
     try {
-      const normalizedEmail = (email || '').trim().toLowerCase();
-      if (
-        mode === 'signin' &&
-        (normalizedEmail === 'pastor.lead' ||
-          normalizedEmail === 'admin' ||
-          normalizedEmail === 'pastor.lead@graceos.org') &&
-        password === 'Grace@2026'
-      ) {
-        const masterUser = {
-          id: 'MASTER-ADMIN-001',
-          name: 'Rev. Dr. S. Johnraja',
-          email: 'pastor.lead@graceos.org',
-          role: 'SUPER_ADMIN'
-        };
-        const user = saveSession(masterUser);
-        onLoginSuccess?.(user);
-        return;
-      }
-
       const client = getSupabase();
       if (!client) {
-        throw new Error("Offline Demo Mode: Use 'pastor.lead' / 'Grace@2026' or pair with Supabase.");
+        throw new Error('Connect a Supabase project to sign in, or continue in restricted offline demo mode.');
       }
       if (!email.trim().includes('@')) {
         throw new Error('Supabase Auth sign-in requires the email address on your account.');
@@ -76,6 +60,17 @@ export default function LoginPage({ onLoginSuccess, onOpenPairing, theme, initia
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleOfflineDemo = () => {
+    const user = saveSession({
+      id: 'DEMO-LOCAL-SESSION',
+      name: 'GraceOS Demo',
+      email: '',
+      role: ROLES.DEMO,
+      isDemoMode: true
+    });
+    onLoginSuccess?.(user);
   };
 
   return (
@@ -125,6 +120,14 @@ export default function LoginPage({ onLoginSuccess, onOpenPairing, theme, initia
               {isSubmitting ? 'Please wait…' : mode === 'signin' ? 'Sign In' : 'Create Account'}
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={handleOfflineDemo}
+            className="mt-3 w-full rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2.5 text-xs font-bold text-white/80 transition hover:bg-white/10"
+          >
+            {t('offline_demo')}
+          </button>
 
           <p className="mt-4 text-center text-[10px] leading-relaxed text-white/50">
             New accounts start with member access. A Supabase administrator must assign staff roles.

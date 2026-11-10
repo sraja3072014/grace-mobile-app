@@ -21,8 +21,8 @@ import QuickAttendanceModal from './components/modals/QuickAttendanceModal';
 import FinanceEntryModal from './components/modals/FinanceEntryModal';
 import TerminalPairingModal from './components/modals/TerminalPairingModal';
 import { upsertMember } from './services/memberService';
-import { getSupabase, isVaultConfigured } from './utils/supabaseClient';
-import { clearSession, isAuthenticated, saveSession, signOut } from './utils/authSession';
+import { getSupabase } from './utils/supabaseClient';
+import { clearSession, getActiveSession, isAuthenticated, saveSession, signOut } from './utils/authSession';
 import { ROLES, canAccessTab, hasPermission } from './utils/accessControl';
 import LoginPage from './components/auth/LoginPage';
 import UserProfileEditModal from './components/auth/UserProfileEditModal';
@@ -40,13 +40,15 @@ import LiveStreamPage from './pages/4_Connect/LiveStreamPage';
 import BroadcastPage from './pages/4_Connect/BroadcastPage';
 import PrayerWallPage from './pages/4_Connect/PrayerWallPage';
 import BiblePage from './pages/4_Connect/BiblePage';
+import ReportsAuditPage from './pages/ReportsAuditPage';
+import HelpSupportPage from './pages/HelpSupportPage';
 
 export default function App() {
   const themeEngine = useWeatherEngine();
   const { currentTheme } = themeEngine;
   const [authUser, setAuthUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
-  const [isPairingModalOpen, setIsPairingModalOpen] = useState(() => !isVaultConfigured());
+  const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
   const [loginInitialMode, setLoginInitialMode] = useState('signin');
   const [isProfileEditorOpen, setIsProfileEditorOpen] = useState(false);
   const [profileEditorMode, setProfileEditorMode] = useState('profile');
@@ -54,8 +56,13 @@ export default function App() {
   const refreshAuthSession = useCallback(async () => {
     const client = getSupabase();
     if (!client) {
-      clearSession();
-      setAuthUser(null);
+      const localSession = getActiveSession();
+      if (localSession?.isDemoMode) {
+        setAuthUser(localSession);
+      } else {
+        clearSession();
+        setAuthUser(null);
+      }
       setAuthReady(true);
       return;
     }
@@ -66,14 +73,21 @@ export default function App() {
       if (error) throw error;
       if (data.session?.user) {
         setAuthUser(saveSession(data.session.user));
+      } else if (getActiveSession()?.isDemoMode) {
+        setAuthUser(getActiveSession());
       } else {
         clearSession();
         setAuthUser(null);
       }
     } catch (error) {
       console.error('[App] Unable to restore the Supabase session:', error);
-      clearSession();
-      setAuthUser(null);
+      const localSession = getActiveSession();
+      if (localSession?.isDemoMode) {
+        setAuthUser(localSession);
+      } else {
+        clearSession();
+        setAuthUser(null);
+      }
     } finally {
       setAuthReady(true);
     }
@@ -84,6 +98,8 @@ export default function App() {
     const handleAuthStateChange = (_event, session) => {
       if (session?.user) {
         setAuthUser(saveSession(session.user));
+      } else if (getActiveSession()?.isDemoMode) {
+        setAuthUser(getActiveSession());
       } else {
         clearSession();
         setAuthUser(null);
@@ -167,6 +183,7 @@ export default function App() {
   };
   const [financeType, setFinanceType] = useState('income');
   const [liveCheckins, setLiveCheckins] = useState(142);
+  const visibleTab = canAccessTab(role, activeTab) ? activeTab : 'home';
 
   const handleOpenAddMember = (initialData = null) => {
     if (!hasPermission(role, 'MANAGE_MEMBERS')) return;
@@ -244,8 +261,10 @@ export default function App() {
   // Dynamic Island Action Handler
   const handleTriggerAction = (actionId) => {
     if (actionId === 'action_checkin') {
+      if (!hasPermission(role, 'MARK_ATTENDANCE')) return;
       setIsAttendanceModalOpen(true);
     } else if (actionId === 'action_tithe') {
+      if (!canAccessTab(role, 'finance')) return;
       if (hasPermission(role, 'VIEW_FINANCE_DESK')) {
         setFinanceType('income');
         setIsFinanceModalOpen(true);
@@ -254,6 +273,9 @@ export default function App() {
       }
     } else if (actionId === 'action_add_member') {
       handleDirectRegister();
+    } else if (actionId === 'action_add_visitor') {
+      if (!canAccessTab(role, 'visitors')) return;
+      setActiveTab('visitors');
     } else if (actionId === 'action_service_flow') {
       alert('Sunday Stage Service Flow opened');
     }
@@ -327,16 +349,15 @@ export default function App() {
         {/* 1. GPU-Accelerated Dynamic Ambient Backdrop Engine */}
         <AmbientBackdrop theme={currentTheme} />
 
-        {/* 2. Top Header Bar with Real-Time Header Status Widget */}
+        {/* 2. Top Header Bar */}
         <MobileHeader 
-          selectedBranch={selectedBranch}
-          isChurchModalOpen={isChurchHubOpen}
-          setIsChurchModalOpen={setIsChurchHubOpen}
-          theme={currentTheme}
           userProfile={userProfile}
+          selectedBranch={selectedBranch}
           onOpenProfile={() => setActiveTab('profile')}
+          onOpenReports={() => setActiveTab('reports')}
+          onOpenSettings={() => handleOpenSettings('vault')}
+          onOpenHelp={() => setActiveTab('help')}
           onSignOut={handleSignOut}
-          onOpenSettings={handleOpenSettings}
         />
 
         {/* 3. Church Space Modal */}
@@ -392,7 +413,7 @@ export default function App() {
 
         {/* 6. Main Content Area */}
         <main className="relative z-10 max-w-lg mx-auto px-5 pt-4 space-y-4">
-          {activeTab === 'profile' && (
+          {visibleTab === 'profile' && (
             <UserProfilePage
               key={`${userProfile.id}:${userProfile.name}:${userProfile.email}:${userProfile.mobileNumber}`}
               userProfile={userProfile}
@@ -409,16 +430,31 @@ export default function App() {
               onDeactivateSession={handleSignOut}
             />
           )}
-          {activeTab === 'home' && (
+          {visibleTab === 'reports' && (
+            <ReportsAuditPage
+              theme={currentTheme}
+              onBack={() => setActiveTab('home')}
+              onOpenFinance={() => setActiveTab('finance')}
+              onOpenMembers={() => setActiveTab('members')}
+            />
+          )}
+          {visibleTab === 'help' && (
+            <HelpSupportPage
+              theme={currentTheme}
+              onBack={() => setActiveTab('home')}
+            />
+          )}
+          {visibleTab === 'home' && (
             <OverviewTab 
               theme={currentTheme}
               userProfile={userProfile}
               liveCheckins={liveCheckins}
               onOpenAttendance={() => setIsAttendanceModalOpen(true)}
-              onOpenMembers={() => setActiveTab('members')}
+              onOpenMembers={() => canAccessTab(role, 'members') && setActiveTab('members')}
               onRegisterMember={hasPermission(role, 'MANAGE_MEMBERS') ? handleDirectRegister : undefined}
               onOpenSettings={handleOpenSettings}
               onOpenFinance={() => {
+                if (!canAccessTab(role, 'finance')) return;
                 if (hasPermission(role, 'VIEW_FINANCE_DESK')) {
                   setFinanceType('income');
                   setIsFinanceModalOpen(true);
@@ -429,7 +465,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'members' && (
+          {visibleTab === 'members' && (
             <MembersPage 
               theme={currentTheme} 
               onAddNewMember={handleOpenAddMember}
@@ -439,11 +475,12 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'visitors' && <VisitorsPage theme={currentTheme} role={role} />}
-          {activeTab === 'ministries' && <MinistriesPage theme={currentTheme} />}
-          {activeTab === 'finance' && (
+          {visibleTab === 'visitors' && <VisitorsPage theme={currentTheme} role={role} />}
+          {visibleTab === 'ministries' && <MinistriesPage theme={currentTheme} />}
+          {visibleTab === 'finance' && (
             <FinancePage 
               theme={currentTheme}
+              userProfile={userProfile}
               role={role}
               onRecordTransaction={(type) => {
                 setFinanceType(type);
@@ -451,12 +488,12 @@ export default function App() {
               }}
             />
           )}
-          {activeTab === 'events' && <EventsPage theme={currentTheme} />}
-          {activeTab === 'service_plans' && <ServicePlansPage theme={currentTheme} />}
-          {activeTab === 'livestream' && <LiveStreamPage theme={currentTheme} />}
-          {activeTab === 'broadcast' && <BroadcastPage theme={currentTheme} />}
-          {activeTab === 'prayer' && <PrayerWallPage theme={currentTheme} />}
-          {activeTab === 'bible' && <BiblePage theme={currentTheme} />}
+          {visibleTab === 'events' && <EventsPage theme={currentTheme} />}
+          {visibleTab === 'service_plans' && <ServicePlansPage theme={currentTheme} />}
+          {visibleTab === 'livestream' && <LiveStreamPage theme={currentTheme} />}
+          {visibleTab === 'broadcast' && <BroadcastPage theme={currentTheme} />}
+          {visibleTab === 'prayer' && <PrayerWallPage theme={currentTheme} />}
+          {visibleTab === 'bible' && <BiblePage theme={currentTheme} />}
         </main>
 
         {/* 7. Sub-Menu Popup */}
@@ -474,9 +511,8 @@ export default function App() {
 
         {/* 8. Bottom Navigation Dynamic Island Dock */}
         <DynamicIslandDock 
-          activeTab={activeTab}
+          activeTab={visibleTab}
           setActiveTab={setActiveTab}
-          activeSubMenu={activeSubMenu}
           setActiveSubMenu={setActiveSubMenu}
           isIslandExpanded={isIslandExpanded}
           setIsIslandExpanded={setIsIslandExpanded}
@@ -499,13 +535,13 @@ export default function App() {
           />
         )}
 
-        <QuickAttendanceModal 
+        {hasPermission(role, 'MARK_ATTENDANCE') && <QuickAttendanceModal
           isOpen={isAttendanceModalOpen}
           onClose={() => setIsAttendanceModalOpen(false)}
           onMarkAttendance={() => setLiveCheckins(prev => prev + 1)}
           onRegisterMember={hasPermission(role, 'MANAGE_MEMBERS') ? handleDirectRegister : undefined}
           theme={currentTheme}
-        />
+        />}
 
         {hasPermission(role, 'VIEW_FINANCE_DESK') && (
           <FinanceEntryModal

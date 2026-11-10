@@ -1,6 +1,6 @@
 // src/constants/navigationConfig.js
 import { 
-  Home, Users, CalendarDays, Radio, 
+  Home, Users, CalendarDays,
   UserPlus, Baby, Receipt, Calendar, ClipboardList, 
   Video, Megaphone, HeartHandshake, BookOpen, 
   UserCheck, DollarSign, BarChart3, Settings, HelpCircle, LogOut 
@@ -18,9 +18,9 @@ export function getNavigationConfig(language = 'en') {
   return {
     bottomNavTabs: [
       { id: 'home', label: nav.home, icon: Home, hasSubMenu: false },
-      { id: 'people', label: nav.people, icon: Users, hasSubMenu: true },
-      { id: 'church', label: nav.church, icon: CalendarDays, hasSubMenu: true },
-      { id: 'connect', label: nav.connect, icon: Radio, hasSubMenu: true }
+      { id: 'members', label: nav.people, icon: Users, hasSubMenu: false },
+      { id: 'visitors', label: nav.visitors, icon: UserPlus, hasSubMenu: false },
+      { id: 'finance', label: nav.finance, icon: Receipt, hasSubMenu: false }
     ],
     peopleSubMenu: [
       { id: 'members', label: nav.members, desc: language === 'ta' ? 'சபை உறுப்பினர்கள்' : 'Church members', icon: Users },

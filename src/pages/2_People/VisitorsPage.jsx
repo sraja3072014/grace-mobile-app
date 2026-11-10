@@ -6,54 +6,12 @@ import {
 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 import { batchUpsertMembers } from '../../services/memberService';
-import { batchUpsertVisitors, cacheVisitors, getCachedVisitors, syncVisitors } from '../../services/syncEngine';
+import { batchUpsertVisitors, cacheVisitors, getCachedVisitors, normalizeVisitorStage, syncVisitors } from '../../services/syncEngine';
 import { sanitizeMemberPayload } from '../../utils/schemaSanitizer';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { hasPermission, ROLES } from '../../utils/accessControl';
-import { getSupabase } from '../../utils/supabaseClient';
 
-const INITIAL_VISITORS = [
-  {
-    id: 'VIS-2601',
-    name: 'Bro. Daniel Raj',
-    phone: '+919840166778',
-    area: 'Koduvai Town',
-    invitedBy: 'Bro. David Paul',
-    stage: 'FIRST_VISIT',
-    visitDate: '2026-09-06',
-    notes: 'Looking for youth fellowship and music ministry.'
-  },
-  {
-    id: 'VIS-2602',
-    name: 'Sis. Mercy Priya',
-    phone: '+919840199887',
-    area: 'Tiruppur Road',
-    invitedBy: 'Sister Sarah',
-    stage: 'CONTACTED',
-    visitDate: '2026-08-30',
-    notes: 'Requested pastoral prayer for family business peace.'
-  },
-  {
-    id: 'VIS-2603',
-    name: 'Bro. Stephen Joseph',
-    phone: '+919940088771',
-    area: 'Coimbatore South',
-    invitedBy: 'Ps. Raja S',
-    stage: 'PRAYER_MEET',
-    visitDate: '2026-08-15',
-    notes: 'Attending Friday cottage prayer regularly.'
-  },
-  {
-    id: 'VIS-2604',
-    name: 'Bro. Samuel Sundaram',
-    phone: '+919842266334',
-    area: 'Kangeyam',
-    invitedBy: 'Bro. Victor',
-    stage: 'COMMITTED',
-    visitDate: '2026-08-01',
-    notes: 'Completed believer intake. Ready to convert to Member.'
-  }
-];
+const createRecordId = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
 
 export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
   const [activeSubTab, setActiveSubTab] = useState('pipeline'); // 'pipeline' | 'register'
@@ -65,10 +23,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     setTimeout(() => setToastMessage(''), 3000);
   }, []);
 
-  const [visitors, setVisitors] = useState(() => {
-    const cachedVisitors = getCachedVisitors();
-    return cachedVisitors.length ? cachedVisitors : INITIAL_VISITORS;
-  });
+  const [visitors, setVisitors] = useState(() => getCachedVisitors());
   const canConvertVisitor = hasPermission(role, 'CONVERT_VISITOR');
 
   useEffect(() => {
@@ -77,7 +32,6 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
 
   useEffect(() => {
     let active = true;
-    if (!getCachedVisitors().length) cacheVisitors(INITIAL_VISITORS);
     syncVisitors()
       .then(records => {
         if (active) setVisitors(records);
@@ -93,9 +47,9 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     tables: ['visitors'],
     onInsert: row => setVisitors(current => current.some(visitor => visitor.id === String(row.id))
       ? current
-      : [{ ...row, invitedBy: row.invited_by || row.invitedBy, visitDate: row.visit_date || row.visitDate }, ...current]),
+      : [{ ...row, stage: normalizeVisitorStage(row.stage), invitedBy: row.invited_by || row.invitedBy, visitDate: row.visit_date || row.visitDate }, ...current]),
     onUpdate: row => setVisitors(current => current.map(visitor => visitor.id === String(row.id)
-      ? { ...visitor, ...row, invitedBy: row.invited_by || row.invitedBy || visitor.invitedBy, visitDate: row.visit_date || row.visitDate || visitor.visitDate }
+      ? { ...visitor, ...row, stage: normalizeVisitorStage(row.stage), invitedBy: row.invited_by || row.invitedBy || visitor.invitedBy, visitDate: row.visit_date || row.visitDate || visitor.visitDate }
       : visitor)),
     onDelete: row => setVisitors(current => current.filter(visitor => visitor.id !== String(row.id))),
     onSync: () => {
@@ -110,16 +64,16 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     name: '',
     phone: '',
     area: '',
+    address: '',
     invitedBy: '',
     notes: ''
   });
 
   const stagesList = [
-    { id: 'FIRST_VISIT', label: '1. New Seeker', badge: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
-    { id: 'CONTACTED', label: '2. Pastoral Call', badge: 'bg-sky-500/20 text-sky-400 border-sky-500/30' },
-    { id: 'PRAYER_MEET', label: '3. Cottage Meet', badge: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30' },
-    { id: 'COMMITTED', label: '4. Member Ready', badge: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
-    { id: 'CONVERTED', label: '5. Converted', badge: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' }
+    { id: '1ST_VISIT', label: '1. First Visit', badge: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+    { id: 'LEADER_CALLED', label: '2. Leader Called', badge: 'bg-sky-500/20 text-sky-400 border-sky-500/30' },
+    { id: 'HOME_VISITED', label: '3. Home Visited', badge: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30' },
+    { id: 'CONVERTED', label: '4. Converted', badge: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' }
   ];
 
   // 1. WhatsApp Welcome Message அனுப்புதல்
@@ -135,7 +89,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
 
   // 2. அடுத்த கட்ட பைப்லைனுக்கு நகர்த்துதல் (Advance Stage)
   const handleAdvanceStage = (visitorId) => {
-    const stageKeys = ['FIRST_VISIT', 'CONTACTED', 'PRAYER_MEET', 'COMMITTED'];
+    const stageKeys = ['1ST_VISIT', 'LEADER_CALLED', 'HOME_VISITED'];
     const updatedVisitor = visitors.find(visitor => visitor.id === visitorId);
     if (!updatedVisitor) return;
     const currIdx = stageKeys.indexOf(updatedVisitor.stage);
@@ -157,19 +111,20 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     let memberCreated = false;
 
     try {
-      const client = getSupabase();
-      if (!client || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-        throw new Error('Connect to Supabase before converting a visitor to a member.');
+      if (visitor.stage !== 'HOME_VISITED') {
+        throw new Error('A visitor must complete the home-visit stage before conversion.');
       }
 
-      const generatedMemberId = `MEM-${Date.now()}`;
-      const generatedFamilyId = `FAM-${Date.now()}`;
+      const generatedMemberId = createRecordId('MEM');
+      const generatedFamilyId = createRecordId('FAM');
       const memberRecord = sanitizeMemberPayload({
         id: generatedMemberId,
         family_id: generatedFamilyId,
         name: visitor.name,
         phone: visitor.phone,
         area: visitor.area || 'Koduvai',
+        address: visitor.address || visitor.area || '',
+        gps_coordinates: visitor.gps_coordinates || visitor.gpsCoordinates || null,
         household_role: 'Head of Family',
         status: 'Active',
         campus: 'Main Sanctuary',
@@ -199,19 +154,20 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     if (!regForm.name.trim() || !regForm.phone.trim()) return;
 
     const newEntry = {
-      id: `VIS-${Date.now().toString().slice(-4)}`,
+      id: createRecordId('VIS'),
       name: regForm.name.trim(),
       phone: regForm.phone.trim(),
       area: regForm.area.trim() || 'Koduvai',
+      address: regForm.address.trim(),
       invitedBy: regForm.invitedBy.trim() || 'Self Walk-in',
-      stage: 'FIRST_VISIT',
+      stage: '1ST_VISIT',
       visitDate: new Date().toISOString().slice(0, 10),
       notes: regForm.notes.trim() || 'First time visitor.',
       updated_at: new Date().toISOString()
     };
 
     setVisitors(current => [newEntry, ...current]);
-    setRegForm({ name: '', phone: '', area: '', invitedBy: '', notes: '' });
+    setRegForm({ name: '', phone: '', area: '', address: '', invitedBy: '', notes: '' });
     setActiveSubTab('pipeline');
     try {
       await batchUpsertVisitors([newEntry]);
@@ -345,6 +301,17 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
                   className="w-full px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-xs focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold block mb-1">Residential Address</label>
+              <input
+                type="text"
+                placeholder="Street address and locality"
+                value={regForm.address}
+                onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-xs focus:outline-none"
+              />
             </div>
 
             <div>
@@ -488,7 +455,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
                     </div>
 
                     {/* Stage 4: Make Member or Advance Stage or Already Converted */}
-                    {v.stage === 'COMMITTED' && canConvertVisitor ? (
+                    {v.stage === 'HOME_VISITED' && canConvertVisitor ? (
                       <button
                         type="button"
                         onClick={() => handleConvertToMember(v)}

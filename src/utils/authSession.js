@@ -21,7 +21,9 @@ function toSafeUser(user) {
     id: user.id || '',
     email: user.email || '',
     name: metadata.full_name || metadata.name || user.name || user.email || 'GraceOS User',
-    role: normalizeRole(VALID_ROLES.has(user.role) ? user.role : appMetadata.role),
+    role: user.isDemoMode === true
+      ? ROLES.DEMO
+      : normalizeRole(VALID_ROLES.has(user.role) ? user.role : appMetadata.role),
     ...(phone ? { mobileNumber: phone } : {}),
     ...(organizationName ? { organizationName } : {}),
     ...(user.isDemoMode === true ? { isDemoMode: true } : {})
@@ -45,7 +47,7 @@ export function getActiveSession() {
       id: String(parsed.id),
       email: typeof parsed.email === 'string' ? parsed.email : '',
       name: typeof parsed.name === 'string' ? parsed.name : 'GraceOS User',
-      role: normalizeRole(parsed.role),
+      role: parsed.isDemoMode === true ? ROLES.DEMO : normalizeRole(parsed.role),
       ...(typeof parsed.mobileNumber === 'string' ? { mobileNumber: parsed.mobileNumber } : {}),
       ...(typeof parsed.organizationName === 'string' ? { organizationName: parsed.organizationName } : {}),
       ...(['gender', 'birthDate', 'conversionDate', 'memberSince', 'title', 'baptismDate', 'avatar']

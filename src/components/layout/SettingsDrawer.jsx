@@ -21,6 +21,11 @@ import { DEFAULT_CAMPUSES } from '../../constants/churchDefaults';
 import { bidirectionalSyncMembers } from '../../services/syncEngine';
 import { useTranslation } from '../../context/LanguageContext';
 
+function getAllowedInitialTab(role, requestedTab) {
+  if (!isRestrictedSubTab(role, requestedTab)) return requestedTab;
+  return ['account', 'theme'].find(tab => !isRestrictedSubTab(role, tab)) || 'account';
+}
+
 export default function SettingsDrawer({
   isOpen, 
   onClose, 
@@ -37,7 +42,7 @@ export default function SettingsDrawer({
   onOpenPassword
 }) {
   const { t, currentLang, changeLanguage, availableLanguages } = useTranslation();
-  const [activeTab, setActiveTab] = useState(initialTab || 'vault');
+  const [activeTab, setActiveTab] = useState(() => getAllowedInitialTab(userProfile?.role, initialTab || 'vault'));
   const [wasOpen, setWasOpen] = useState(isOpen);
   const [initialCredentials] = useState(() => getVaultCredentials());
   const [isLanguagePickerOpen, setIsLanguagePickerOpen] = useState(false);
@@ -76,7 +81,7 @@ export default function SettingsDrawer({
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
-      setActiveTab(initialTab || 'vault');
+      setActiveTab(getAllowedInitialTab(userProfile?.role, initialTab || 'vault'));
       const credentials = getVaultCredentials();
       setCloudUrl(credentials.supabaseUrl || '');
       setCloudKey(credentials.supabaseAnonKey || '');
@@ -211,10 +216,10 @@ export default function SettingsDrawer({
   });
   const [ministryRoles, setMinistryRoles] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('grace_ministry_roles') || JSON.stringify(Object.values(ROLES)));
+      return JSON.parse(localStorage.getItem('grace_ministry_roles') || JSON.stringify(Object.values(ROLES).filter(role => role !== ROLES.DEMO)));
     } catch (error) {
       console.warn('[Settings] Unable to read ministry roles:', error);
-      return Object.values(ROLES);
+      return Object.values(ROLES).filter(role => role !== ROLES.DEMO);
     }
   });
   const [newCellGroup, setNewCellGroup] = useState('');
@@ -364,7 +369,7 @@ export default function SettingsDrawer({
             </div>
             <span className="min-w-0 flex-1">
               <strong className="block truncate text-sm">{userProfile?.name || 'Raja S'}</strong>
-              <small className="mt-0.5 block truncate text-[10px] text-white/55">{userProfile?.title || t('pastor')} · {userProfile?.role || 'MEMBER'}</small>
+              <small className="mt-0.5 block truncate text-[10px] text-white/55">{userProfile?.title || (userProfile?.role === ROLES.DEMO ? t('demo_access') : t('pastor'))} · {userProfile?.role || 'MEMBER'}</small>
               <span className="mt-1 inline-block text-[10px] font-bold text-emerald-200">{t('view_profile')} <span aria-hidden="true">›</span></span>
             </span>
             <ChevronRight size={16} className="text-white/40" />
@@ -830,7 +835,7 @@ export default function SettingsDrawer({
                 <h4 className="flex items-center gap-1.5 font-bold"><Users size={13} className="text-emerald-300" /> Ministry Roles & Cell Groups</h4>
                 <p className="text-[10px] text-white/55">Choose roles available in the local ministry directory.</p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {Object.values(ROLES).map(roleName => (
+                  {Object.values(ROLES).filter(roleName => roleName !== ROLES.DEMO).map(roleName => (
                     <label key={roleName} className="flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2 text-[10px]">
                       <input type="checkbox" checked={ministryRoles.includes(roleName)} onChange={event => {
                         const updated = event.target.checked

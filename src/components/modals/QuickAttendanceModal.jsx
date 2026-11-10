@@ -1,7 +1,11 @@
 // src/components/modals/QuickAttendanceModal.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarCheck, Search, UserPlus } from 'lucide-react';
 import CenterModal from '../common/CenterModal';
+import { fetchAllMembers } from '../../services/memberService';
+
+const ATTENDANCE_CACHE_KEY = 'graceos_vault_attendance';
+const createAttendanceId = () => globalThis.crypto?.randomUUID?.() || `checkin-${new Date().getTime()}`;
 
 export default function QuickAttendanceModal({
   isOpen,
@@ -12,13 +16,52 @@ export default function QuickAttendanceModal({
 }) {
   const [selectedService, setSelectedService] = useState('Sunday 1st Morning Service (08:30 AM)');
   const [searchQuery, setSearchQuery] = useState('');
+  const [members, setMembers] = useState([]);
 
-  const sampleBelievers = [
-    { id: 'MBR-01', name: 'Bro. David Paulraj', phone: '+91 98401 23456', family: 'Paulraj Household' },
-    { id: 'MBR-02', name: 'Sister Sarah Jenkins', phone: '+91 98765 11001', family: 'Jenkins Family' },
-    { id: 'MBR-03', name: 'Bro. Samuel Raj', phone: '+91 98421 99002', family: 'Samuel Household' },
-    { id: 'MBR-04', name: 'Pastor Johnraja', phone: '+91 84280 44555', family: 'Johnraja Household' }
-  ];
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    fetchAllMembers()
+      .then(records => {
+        if (active) setMembers(records.filter(member => member?.id && member?.name));
+      })
+      .catch(error => {
+        console.error('[QuickAttendanceModal] Unable to load the member roster:', error);
+      });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  const handleCheckIn = member => {
+    try {
+      const current = JSON.parse(localStorage.getItem(ATTENDANCE_CACHE_KEY) || '[]');
+      if (!Array.isArray(current)) throw new Error('Stored attendance data is invalid.');
+      const attendanceDate = new Date().toISOString().slice(0, 10);
+      if (current.some(record => record.member_id === String(member.id) &&
+        record.service === selectedService && record.attendance_date === attendanceDate)) {
+        alert(`${member.name} is already checked in for this service today.`);
+        return;
+      }
+      const attendance = {
+        id: createAttendanceId(),
+        member_id: String(member.id),
+        member_name: member.name,
+        service: selectedService,
+        attendance_date: attendanceDate,
+        checked_in_at: new Date().toISOString()
+      };
+      localStorage.setItem(ATTENDANCE_CACHE_KEY, JSON.stringify([attendance, ...current].slice(0, 10000)));
+      onMarkAttendance?.(member);
+      alert(`Checked in locally: ${member.name}`);
+    } catch (error) {
+      console.error('[QuickAttendanceModal] Unable to record attendance locally:', error);
+      alert(`Unable to record check-in: ${error.message}`);
+    }
+  };
+
+  const filteredMembers = members.filter(member =>
+    member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(member.phone || '').includes(searchQuery)
+  );
 
   const handleGoToRegister = () => {
     onClose?.();
@@ -65,23 +108,18 @@ export default function QuickAttendanceModal({
 
         {/* Believers List */}
         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-          {sampleBelievers
-            .filter(b => b.name.toLowerCase().includes(searchQuery.toLowerCase()) || b.phone.includes(searchQuery))
-            .map((b) => (
+          {filteredMembers.map(member => (
               <div 
-                key={b.id} 
+                key={member.id}
                 className="flex justify-between items-center p-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] transition"
               >
                 <div>
-                  <h4 className="font-bold text-xs">{b.name}</h4>
-                  <span className="text-[10px] opacity-70 block">{b.family} • {b.phone}</span>
+                  <h4 className="font-bold text-xs">{member.name}</h4>
+                  <span className="text-[10px] opacity-70 block">{member.family_name || member.familyName || member.family || 'Household'} • {member.phone || 'No phone'}</span>
                 </div>
                 <button 
                   type="button"
-                  onClick={() => {
-                    onMarkAttendance?.(b);
-                    alert(`Checked-in: ${b.name}`);
-                  }}
+                  onClick={() => handleCheckIn(member)}
                   className="px-3 py-1.5 rounded-xl text-white font-bold text-[11px] shadow-xs active:scale-95 transition cursor-pointer"
                   style={{ background: theme.accent || '#06b6d4' }}
                 >
@@ -89,6 +127,11 @@ export default function QuickAttendanceModal({
                 </button>
               </div>
             ))}
+          {!filteredMembers.length && (
+            <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-xs text-white/55">
+              {members.length ? 'No members match your search.' : 'No member records are available on this device.'}
+            </p>
+          )}
         </div>
 
         {/* 🌟 Direct Registration Route Bar */}

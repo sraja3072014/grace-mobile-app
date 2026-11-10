@@ -139,8 +139,14 @@ export default function UserProfilePage({
     setStatus(t('delete_account_notice'));
   };
 
-  const roleTitle = profile.title || (profile.role === 'SUPER_ADMIN' ? t('pastor') : profile.role || t('member'));
-  const accessLabel = profile.role === 'SUPER_ADMIN' ? t('administrator') : profile.role === 'LEADER' ? t('leader') : t('member');
+  const roleTitle = profile.title || (profile.role === 'DEMO' ? t('demo_access') : profile.role === 'SUPER_ADMIN' ? t('pastor') : profile.role || t('member'));
+  const accessLabel = profile.role === 'DEMO'
+    ? t('demo_access')
+    : profile.role === 'SUPER_ADMIN'
+      ? t('administrator')
+      : profile.role === 'LEADER'
+        ? t('leader')
+        : t('member');
   const inputClass = 'mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400';
   const detail = (label, value) => (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3">

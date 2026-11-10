@@ -36,7 +36,9 @@ const uiTranslations = {
     save: 'Save', cancel: 'Cancel', male: 'Male', female: 'Female',
     pastor: 'Pastor', elder: 'Elder', administrator: 'Administrator',
     leader: 'Leader', other: 'Other', upload_photo: 'Update profile photo',
-    profile_saved: 'Profile updated on this device.'
+    profile_saved: 'Profile updated on this device.',
+    offline_demo: 'Continue offline demo mode',
+    demo_access: 'Restricted demo'
   },
   ta: {
     home: 'முகப்பு', people: 'மக்கள்', church: 'சபை', connect: 'இணைப்பு',
@@ -61,7 +63,9 @@ const uiTranslations = {
     notifications_empty: 'புதிய அறிவிப்புகள் இல்லை.', save: 'சேமி', cancel: 'ரத்து',
     male: 'ஆண்', female: 'பெண்', pastor: 'போதகர்', elder: 'மூப்பர்',
     administrator: 'நிர்வாகி', leader: 'தலைவர்', other: 'மற்றவை',
-    upload_photo: 'சுயவிவரப் படத்தை மாற்று', profile_saved: 'சுயவிவரம் சாதனத்தில் புதுப்பிக்கப்பட்டது.'
+    upload_photo: 'சுயவிவரப் படத்தை மாற்று', profile_saved: 'சுயவிவரம் சாதனத்தில் புதுப்பிக்கப்பட்டது.',
+    offline_demo: 'இணையமில்லா டெமோ பயன்முறையில் தொடரவும்',
+    demo_access: 'கட்டுப்படுத்தப்பட்ட டெமோ'
   },
   hi: {
     home: 'होम', people: 'लोग', church: 'चर्च', connect: 'जुड़ें',
@@ -86,7 +90,9 @@ const uiTranslations = {
     save: 'सहेजें', cancel: 'रद्द करें', male: 'पुरुष', female: 'महिला',
     pastor: 'पास्टर', elder: 'एल्डर', administrator: 'व्यवस्थापक',
     leader: 'नेता', other: 'अन्य', upload_photo: 'प्रोफ़ाइल फ़ोटो बदलें',
-    profile_saved: 'प्रोफ़ाइल इस डिवाइस पर अपडेट की गई।'
+    profile_saved: 'प्रोफ़ाइल इस डिवाइस पर अपडेट की गई।',
+    offline_demo: 'ऑफ़लाइन डेमो मोड में जारी रखें',
+    demo_access: 'सीमित डेमो'
   },
   es: {
     home: 'Inicio', people: 'Personas', church: 'Iglesia', connect: 'Conectar',
@@ -111,7 +117,9 @@ const uiTranslations = {
     save: 'Guardar', cancel: 'Cancelar', male: 'Hombre', female: 'Mujer',
     pastor: 'Pastor', elder: 'Anciano', administrator: 'Administrador',
     leader: 'Líder', other: 'Otro', upload_photo: 'Actualizar foto de perfil',
-    profile_saved: 'Perfil actualizado en este dispositivo.'
+    profile_saved: 'Perfil actualizado en este dispositivo.',
+    offline_demo: 'Continuar en modo de demostración sin conexión',
+    demo_access: 'Demostración restringida'
   }
 };
 

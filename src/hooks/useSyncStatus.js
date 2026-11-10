@@ -52,8 +52,8 @@ export function useSyncStatus() {
       setLastSyncedTime(timestamp);
       try {
         localStorage.setItem('grace_last_synced_time', timestamp);
-      } catch (e) {
-        // storage ignored
+      } catch (error) {
+        console.warn('[SyncStatus] Unable to persist sync time:', error);
       }
     } catch (err) {
       console.warn('[SyncStatus] Background sync ping warning:', err);
@@ -96,10 +96,9 @@ export function useSyncStatus() {
     window.addEventListener('grace_vault_credentials_changed', handleVaultChange);
     document.addEventListener('visibilitychange', handleVisibility);
 
-    // Initial check on mount
-    if (navigator.onLine && isVaultConfigured()) {
-      triggerBackgroundSync();
-    }
+    const initialSyncTimeout = navigator.onLine && isVaultConfigured()
+      ? window.setTimeout(triggerBackgroundSync, 0)
+      : null;
 
     // Periodic scheduled delta pull (every 3 minutes)
     const interval = setInterval(() => {
@@ -114,6 +113,7 @@ export function useSyncStatus() {
       window.removeEventListener('grace_vault_credentials_changed', handleVaultChange);
       document.removeEventListener('visibilitychange', handleVisibility);
       clearInterval(interval);
+      if (initialSyncTimeout !== null) clearTimeout(initialSyncTimeout);
       if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     };
   }, [triggerBackgroundSync]);
@@ -124,21 +124,18 @@ export function useSyncStatus() {
   // 1. 'syncing' when background delta is running
   // 2. 'online' when network is up and vault has valid credentials
   // 3. 'local' when offline or no cloud credentials
-  let mode = 'local';
-  if (!configured || !isOnlineNetwork) {
-    mode = 'local';
-  } else if (isSyncing) {
-    mode = 'syncing';
-  } else {
-    mode = 'online';
-  }
+  const mode = !configured || !isOnlineNetwork
+    ? 'local'
+    : isSyncing
+      ? 'syncing'
+      : 'online';
 
   return {
     mode, // 'online' | 'local' | 'syncing'
     isSyncing,
+    isOnlineNetwork,
     lastSyncedTime: lastSyncedTime || 'Recent',
     isVaultConfigured: configured,
     triggerBackgroundSync
   };
 }
-

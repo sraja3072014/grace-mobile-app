@@ -231,6 +231,19 @@ export function getSyncMeta() {
 
 export const VISITORS_CACHE_KEY = 'graceos_vault_visitors';
 
+export function normalizeVisitorStage(stage) {
+  const legacyStages = {
+    FIRST_VISIT: '1ST_VISIT',
+    CONTACTED: 'LEADER_CALLED',
+    PRAYER_MEET: 'HOME_VISITED',
+    COMMITTED: 'HOME_VISITED'
+  };
+  const normalized = legacyStages[stage] || stage;
+  return ['1ST_VISIT', 'LEADER_CALLED', 'HOME_VISITED', 'CONVERTED'].includes(normalized)
+    ? normalized
+    : '1ST_VISIT';
+}
+
 function visitorFromRow(row = {}) {
   return {
     ...row,
@@ -239,7 +252,7 @@ function visitorFromRow(row = {}) {
     phone: row.phone || '',
     area: row.area || '',
     invitedBy: row.invited_by || row.invitedBy || '',
-    stage: row.stage || 'FIRST_VISIT',
+    stage: normalizeVisitorStage(row.stage),
     visitDate: row.visit_date || row.visitDate || '',
     notes: row.notes || '',
     updated_at: row.updated_at || null
@@ -253,7 +266,7 @@ function visitorToRow(visitor = {}) {
     phone: visitor.phone || '',
     area: visitor.area || '',
     invited_by: visitor.invitedBy || visitor.invited_by || '',
-    stage: visitor.stage || 'FIRST_VISIT',
+    stage: normalizeVisitorStage(visitor.stage),
     visit_date: visitor.visitDate || visitor.visit_date || null,
     notes: visitor.notes || ''
   };
@@ -335,6 +348,8 @@ export async function syncVisitors() {
     if (localTime > remoteTime) {
       localToPush.push(local);
       mergedById.set(String(local.id), local);
+    } else if (local.address && !remote.address) {
+      mergedById.set(String(remote.id), { ...remote, address: local.address });
     }
   }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FileImage, LockKeyhole, WifiOff, X } from 'lucide-react';
 import { configureSupabaseSession, isVaultConfigured, parsePairingPayload } from '../../utils/supabaseClient';
-import { saveSession } from '../../utils/authSession';
+import { ROLES } from '../../utils/accessControl';
 
 export default function TerminalPairingModal({ isOpen, onClose, theme = {}, onPaired }) {
   const videoRef = useRef(null);
@@ -119,16 +119,15 @@ export default function TerminalPairingModal({ isOpen, onClose, theme = {}, onPa
   };
 
   const handleContinueOffline = () => {
-    const demoAdmin = {
-      id: 'DEMO-ADMIN-001',
-      name: 'Rev. Dr. S. Johnraja (Demo Admin)',
-      email: 'pastor.lead@graceos.local',
-      role: 'SUPER_ADMIN',
+    const demoSession = {
+      id: 'DEMO-LOCAL-SESSION',
+      name: 'GraceOS Demo',
+      email: '',
+      role: ROLES.DEMO,
       isDemoMode: true
     };
-    saveSession(demoAdmin);
     setMode('offline');
-    onPaired?.(demoAdmin);
+    onPaired?.(demoSession);
   };
 
   if (!isOpen) return null;

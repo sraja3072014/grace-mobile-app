@@ -21,6 +21,22 @@ export default defineConfig({
           if (moduleId.includes('/node_modules/react-dom/')) {
             return 'react-dom';
           }
+
+          if (moduleId.includes('/src/pages/')) {
+            return `page-${moduleId.split('/src/pages/')[1].split('/')[0]}`;
+          }
+
+          if (moduleId.includes('/src/components/')) {
+            const componentPath = moduleId.split('/src/components/')[1];
+            const componentGroup = componentPath.includes('/')
+              ? componentPath.split('/')[0]
+              : 'root';
+            return `components-${componentGroup}`;
+          }
+
+          if (moduleId.includes('/src/services/')) {
+            return 'services';
+          }
         },
       },
     },
