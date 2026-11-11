@@ -1,12 +1,10 @@
 // src/components/common/AmbientBackdrop.jsx
-import React from 'react';
 import ParticleCanvas from './ParticleCanvas';
 
 export default function AmbientBackdrop({ theme }) {
   const mode = theme?.activeEngineMode || 'palette';
   const circadianKey = theme?.currentCircadianKey || 'golden_bloom';
   const weatherKey = theme?.selectedWeatherKey || 'rain';
-  const accent = theme?.accent || '#06b6d4';
   const glow = theme?.glow || 'rgba(6, 182, 212, 0.20)';
 
   return (

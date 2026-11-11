@@ -1,5 +1,5 @@
 // src/components/modals/SettingsModal.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Settings as SettingsIcon, Palette, Globe, Sparkles, Check, RefreshCw, ArrowLeft } from 'lucide-react';
 import CenterModal from '../common/CenterModal';
 

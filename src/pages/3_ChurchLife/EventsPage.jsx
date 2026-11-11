@@ -1,5 +1,4 @@
 // src/pages/3_ChurchLife/EventsPage.jsx
-import React from 'react';
 import { Calendar as CalendarIcon, Clock, MapPin, Users, Plus } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 

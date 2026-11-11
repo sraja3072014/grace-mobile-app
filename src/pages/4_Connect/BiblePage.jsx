@@ -1,6 +1,6 @@
 // src/pages/4_Connect/BiblePage.jsx
-import React, { useState } from 'react';
-import { BookOpen, Search, Bookmark, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { BookOpen } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 
 export default function BiblePage({ theme }) {

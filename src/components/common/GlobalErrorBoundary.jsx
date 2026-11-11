@@ -1,5 +1,5 @@
 // src/components/common/GlobalErrorBoundary.jsx
-import React, { Component } from 'react';
+import { Component } from 'react';
 import { AlertTriangle, RotateCcw, ShieldCheck, RefreshCw } from 'lucide-react';
 
 export default class GlobalErrorBoundary extends Component {

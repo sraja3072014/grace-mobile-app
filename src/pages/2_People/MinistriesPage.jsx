@@ -1,9 +1,8 @@
 // src/pages/2_People/MinistriesPage.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { 
   Users, Home, Calendar, Award, Baby, Flame, Heart, 
-  Shield, MapPin, Navigation, Clock, CheckCircle2, 
-  KeyRound, MessageSquare, Plus, QrCode, Search, Printer, ChevronRight 
+  Shield, MapPin, Navigation, KeyRound, MessageSquare, Plus, Printer, CheckCircle2 
 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 

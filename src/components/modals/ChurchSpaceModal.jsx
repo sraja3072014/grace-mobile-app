@@ -1,7 +1,7 @@
 // src/components/modals/ChurchSpaceModal.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
-  Building2, Users, HeartHandshake, BookOpen, Flame, 
+  Building2, HeartHandshake, BookOpen, Flame, 
   Sparkles, Shield, Check, Plus, X, ChevronDown, MapPin, 
   Info, ShieldCheck, Phone
 } from 'lucide-react';

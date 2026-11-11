@@ -93,7 +93,17 @@ export function useVaultStorage(tableName, initialFallbackData = []) {
   }, [tableName]);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+
+    const runLoad = async () => {
+      if (cancelled) return;
+      await loadData();
+    };
+
+    runLoad();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   // Listen to vault credential changes to auto-refresh

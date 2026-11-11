@@ -1,4 +1,3 @@
-import React from 'react';
 import { getNavigationConfig } from '../../constants/navigationConfig';
 import { useTranslation } from '../../hooks/useTranslation';
 

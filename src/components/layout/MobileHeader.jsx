@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Bell, ChevronDown, Flame, User, FileText, Settings, HelpCircle, LogOut } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Bell, ChevronDown, User, FileText, Settings, HelpCircle, LogOut } from 'lucide-react';
 import { getActiveSession, clearSession } from '../../utils/authSession';
 
 export default function MobileHeader({ 

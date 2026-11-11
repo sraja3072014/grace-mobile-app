@@ -1,5 +1,5 @@
 // src/components/modals/FinanceEntryModal.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { DollarSign } from 'lucide-react';
 import CenterModal from '../common/CenterModal';
 

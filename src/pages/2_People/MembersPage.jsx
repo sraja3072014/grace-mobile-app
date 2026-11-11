@@ -1,5 +1,5 @@
 // src/pages/2_People/MembersPage.jsx
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { 
   Search, Phone, UserPlus, Layers, QrCode, 
   MapPin, Users, Cloud, CloudOff, Plus, X, 
@@ -20,22 +20,22 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { hasPermission, ROLES } from '../../utils/accessControl';
 
 // 🌟 Clergy & Pastoral Precedence Keywords
-export const PASTORAL_KEYWORDS = ['pastor', 'rev', 'reverend', 'r.v', 'r.e.v', 'bishop', 'dr', 'doctor of divinity', 'd.d'];
+const PASTORAL_KEYWORDS = ['pastor', 'rev', 'reverend', 'r.v', 'r.e.v', 'bishop', 'dr', 'doctor of divinity', 'd.d'];
 
-export function isClergyMember(member) {
+function isClergyMember(member) {
   if (!member) return false;
   const text = `${member.name || ''} ${member.roleInFamily || ''} ${member.role || ''} ${member.household_role || ''}`.toLowerCase();
   return PASTORAL_KEYWORDS.some(kw => text.includes(kw));
 }
 
-export function isLeaderMember(member) {
+function isLeaderMember(member) {
   if (!member || isClergyMember(member)) return false;
   const text = `${member.name || ''} ${member.roleInFamily || ''} ${member.role || ''}`.toLowerCase();
   const talents = member.ministryTalents || member.ministry_talents || [];
   return talents.length > 0 || /leader|elder|deacon|committee|coordinator|director|in-charge/i.test(text);
 }
 
-export function autoSuggestGender(role, currentGender) {
+function autoSuggestGender(role, currentGender) {
   if (!role) return currentGender || 'Male';
   const lower = role.toLowerCase();
   if (lower.includes('wife') || lower.includes('mother') || lower.includes('daughter') || lower.includes('sister') || lower.includes('grandmother')) {
@@ -200,8 +200,11 @@ export default function MembersPage({
   const [localRecords, setLocalRecords] = useState(rawFamilies);
 
   useEffect(() => {
-    setLocalRecords(rawFamilies);
-  }, [rawFamilies]);
+    if (JSON.stringify(localRecords) !== JSON.stringify(rawFamilies)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLocalRecords(rawFamilies);
+    }
+  }, [rawFamilies, localRecords]);
 
   // Realtime Toast State
   const [toastMessage, setToastMessage] = useState('');
@@ -317,7 +320,7 @@ export default function MembersPage({
   }, [refreshTrigger, refreshData]);
 
   // 🌟 Normalizer (raw_payload-ஐ பிரித்து எடுத்தல்)
-  const normalizedFamilies = React.useMemo(() => {
+  const normalizedFamilies = useMemo(() => {
     const list = Array.isArray(localRecords) ? localRecords : (Array.isArray(rawFamilies) ? rawFamilies : []);
     const seenMap = new Map();
     const individualGroups = new Map();
@@ -798,7 +801,7 @@ export default function MembersPage({
 
   const filterOptions = ['All', 'Clergy', 'Leaders', 'Families', 'To be baptized'];
 
-  const filteredFamilies = React.useMemo(() => {
+  const filteredFamilies = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     const matched = normalizedFamilies.filter((fam) => {

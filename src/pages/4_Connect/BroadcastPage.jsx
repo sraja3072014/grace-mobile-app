@@ -1,6 +1,6 @@
 // src/pages/4_Connect/BroadcastPage.jsx
-import React, { useState } from 'react';
-import { Megaphone, MessageSquare, Send, CheckCircle2, Users, Shield } from 'lucide-react';
+import { useState } from 'react';
+import { Megaphone, MessageSquare, Send } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 
 export default function BroadcastPage({ theme }) {

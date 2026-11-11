@@ -1,5 +1,4 @@
 // src/pages/3_ChurchLife/ServicePlansPage.jsx
-import React from 'react';
 import { ClipboardList, Clock, Music, BookOpen, Mic, CheckCircle2 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 

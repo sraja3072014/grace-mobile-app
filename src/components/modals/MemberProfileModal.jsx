@@ -1,8 +1,8 @@
 // src/components/modals/MemberProfileModal.jsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
-  X, Save, User, Phone, Mail, MapPin, Calendar, 
-  Heart, Droplets, Sparkles, Check, Users, Crown, ShieldCheck
+  X, Save, User, Phone,
+  Heart, Droplets, Sparkles, Check, Users, Crown
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 
@@ -74,7 +74,38 @@ export default function MemberProfileModal({
     ministry_talents: []
   });
 
-  useEffect(() => {
+  const makeFamilySeed = useCallback(() => {
+    const randomFamId = `FAM-${Math.floor(100 + Math.random() * 900)}`;
+    return {
+      id: `${randomFamId}-H`,
+      family_id: randomFamId,
+      house_id: `${randomFamId}-H`,
+      household_role: 'Head of Family',
+      family_name: '',
+      head_name: '',
+      name: '',
+      gender: 'Male',
+      date_of_birth: '1990-01-01',
+      age: 36,
+      blood_group: 'O+',
+      wedding_anniversary: '',
+      type: 'Member',
+      status: 'Active',
+      phone: '',
+      email: '',
+      campus: 'Main Sanctuary',
+      area: 'Koduvai',
+      address: '',
+      gps_coordinates: '',
+      is_baptized: false,
+      baptism_date: '',
+      is_anointed: false,
+      holy_spirit_baptism_date: '',
+      ministry_talents: ['Worship Team & Vocals']
+    };
+  }, []);
+
+  const seededForm = useCallback(() => {
     if (initialData) {
       const rawTalents = initialData.ministry_talents || 
                          initialData.ministryTalents || 
@@ -87,7 +118,7 @@ export default function MemberProfileModal({
       const generatedId = initialData.id || `FAM-${Math.floor(100 + Math.random() * 900)}-${Math.floor(10 + Math.random() * 90)}`;
       const famId = initialData.family_id || initialData.familyId || `FAM-${Math.floor(100 + Math.random() * 900)}`;
 
-      setFormData({
+      return {
         ...initialData,
         id: generatedId,
         family_id: famId,
@@ -108,38 +139,16 @@ export default function MemberProfileModal({
         is_anointed: isAnointed,
         holy_spirit_baptism_date: initialData.holy_spirit_baptism_date || initialData.raw_payload?.holySpiritBaptismDate || '',
         ministry_talents: Array.isArray(rawTalents) ? rawTalents : []
-      });
-    } else {
-      const randomFamId = `FAM-${Math.floor(100 + Math.random() * 900)}`;
-      setFormData({
-        id: `${randomFamId}-H`,
-        family_id: randomFamId,
-        house_id: `${randomFamId}-H`,
-        household_role: 'Head of Family',
-        family_name: '',
-        head_name: '',
-        name: '',
-        gender: 'Male',
-        date_of_birth: '1990-01-01',
-        age: 36,
-        blood_group: 'O+',
-        wedding_anniversary: '',
-        type: 'Member',
-        status: 'Active',
-        phone: '',
-        email: '',
-        campus: 'Main Sanctuary',
-        area: 'Koduvai',
-        address: '',
-        gps_coordinates: '',
-        is_baptized: false,
-        baptism_date: '',
-        is_anointed: false,
-        holy_spirit_baptism_date: '',
-        ministry_talents: ['Worship Team & Vocals']
-      });
+      };
     }
-  }, [initialData, isOpen]);
+
+    return makeFamilySeed();
+  }, [initialData, makeFamilySeed]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFormData(seededForm());
+  }, [seededForm]);
 
   // 🌟 Relationship Selection with Auto Gender Suggestion
   const handleRelationshipChange = (role) => {

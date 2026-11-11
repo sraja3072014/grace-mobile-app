@@ -1,5 +1,5 @@
 // src/components/common/ParticleCanvas.jsx
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 export default function ParticleCanvas({ particleType = 'sunbeams' }) {
   const canvasRef = useRef(null);

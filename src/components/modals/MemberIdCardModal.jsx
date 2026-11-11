@@ -1,6 +1,5 @@
 // src/components/modals/MemberIdCardModal.jsx
-import React from 'react';
-import { X, QrCode, ShieldCheck, Church, Phone, Printer } from 'lucide-react';
+import { QrCode, ShieldCheck, Church, Phone, Printer } from 'lucide-react';
 import CenterModal from '../common/CenterModal';
 
 export default function MemberIdCardModal({

@@ -1,9 +1,8 @@
 // src/pages/4_Connect/LiveStreamPage.jsx
-import React from 'react';
-import { Video, Radio, Users, Play, Clock, Share2 } from 'lucide-react';
+import { Radio, Users, Play, Clock, Share2 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 
-export default function LiveStreamPage({ theme }) {
+export default function LiveStreamPage() {
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
       

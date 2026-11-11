@@ -1,4 +1,3 @@
-import React from 'react';
 import { 
   Home, Users, Church, Radio, Plus, CheckSquare, DollarSign, UserPlus
 } from 'lucide-react';

@@ -1,6 +1,6 @@
 // src/pages/4_Connect/PrayerWallPage.jsx
-import React, { useState } from 'react';
-import { HeartHandshake, Heart, Plus, Clock, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { HeartHandshake, Heart, Plus } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
 
 export default function PrayerWallPage({ theme }) {

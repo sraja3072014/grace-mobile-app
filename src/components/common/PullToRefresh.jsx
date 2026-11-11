@@ -1,5 +1,5 @@
 // src/components/common/PullToRefresh.jsx
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 export default function PullToRefresh({ onRefresh, children, theme }) {
