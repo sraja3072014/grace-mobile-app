@@ -1,8 +1,43 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
+
+@layer base {
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  html,
+  body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    background-color: #0a0d14;
+    overscroll-behavior-y: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
 body {
-  background-color: #0e0a07;
+  background-color: #0a0d14;
   color: #fdfbf7;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
@@ -38,13 +73,17 @@ body {
 }
 
 .animate-marquee {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
   white-space: nowrap;
-  animation: marquee 22s linear infinite;
+  animation: marquee 24s linear infinite;
+  will-change: transform;
 }
 
-.animate-marquee:hover {
-  animation-play-state: paused; /* தொடும்போது எழுத்துக்கள் நிற்கும் */
+.animate-marquee:hover,
+.animate-marquee:active {
+  animation-play-state: paused;
 }
 
 @keyframes church-sheet-enter {

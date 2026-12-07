@@ -1,63 +1,183 @@
+// src/utils/accessControl.js
+
 export const ROLES = {
+  // 1. Pastoral & Executive
   SUPER_ADMIN: 'SUPER_ADMIN',
+  SENIOR_PASTOR: 'SENIOR_PASTOR',
   PASTOR: 'PASTOR',
+  BRANCH_PASTOR: 'BRANCH_PASTOR',
+  ASST_PASTOR: 'ASST_PASTOR',
+
+  // 2. Admin & Finance
+  ADMIN_STAFF: 'ADMIN_STAFF',
+  FINANCE_OFFICER: 'FINANCE_OFFICER',
+  FINANCE_TEAM: 'FINANCE_TEAM',
+
+  // 3. Ministry & Fellowship Leaders
   LEADER: 'LEADER',
+  AREA_LEADER: 'AREA_LEADER',
+  CELL_LEADER: 'CELL_LEADER',
+  SUNDAY_SCHOOL_TEACHER: 'SUNDAY_SCHOOL_TEACHER',
+  YOUTH_LEADER: 'YOUTH_LEADER',
+  FELLOWSHIP_LEADER: 'FELLOWSHIP_LEADER',
+
+  // 4. Worship & Media
+  WORSHIP_TEAM: 'WORSHIP_TEAM',
+
+  // 5. Congregation
   MEMBER: 'MEMBER',
+  VIEWER: 'VIEWER',
   DEMO: 'DEMO'
 };
 
+const PASTORAL_EXECUTIVE_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.SENIOR_PASTOR,
+  ROLES.PASTOR,
+  ROLES.BRANCH_PASTOR,
+  ROLES.ASST_PASTOR
+];
+
+const ADMIN_FINANCE_ROLES = [
+  ROLES.ADMIN_STAFF,
+  ROLES.FINANCE_OFFICER,
+  ROLES.FINANCE_TEAM
+];
+
+const MINISTRY_LEADER_ROLES = [
+  ROLES.LEADER,
+  ROLES.AREA_LEADER,
+  ROLES.CELL_LEADER,
+  ROLES.SUNDAY_SCHOOL_TEACHER,
+  ROLES.YOUTH_LEADER,
+  ROLES.FELLOWSHIP_LEADER
+];
+
+const ALL_LEADERSHIP_ROLES = [
+  ...PASTORAL_EXECUTIVE_ROLES,
+  ...ADMIN_FINANCE_ROLES,
+  ...MINISTRY_LEADER_ROLES,
+  ROLES.WORSHIP_TEAM
+];
+
+const ALL_AUTHENTICATED_ROLES = [
+  ...ALL_LEADERSHIP_ROLES,
+  ROLES.MEMBER,
+  ROLES.VIEWER,
+  ROLES.DEMO
+];
+
 export const PERMISSIONS = {
-  MANAGE_MEMBERS: [ROLES.SUPER_ADMIN, ROLES.PASTOR],
-  VIEW_FINANCE_DESK: [ROLES.SUPER_ADMIN, ROLES.PASTOR],
-  VIEW_GIVING_PORTAL: [ROLES.SUPER_ADMIN, ROLES.PASTOR, ROLES.LEADER, ROLES.MEMBER],
-  CONVERT_VISITOR: [ROLES.SUPER_ADMIN, ROLES.PASTOR, ROLES.LEADER],
-  MARK_ATTENDANCE: [ROLES.SUPER_ADMIN, ROLES.PASTOR, ROLES.LEADER]
+  MANAGE_MEMBERS: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  DELETE_MEMBERS: [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR],
+  VIEW_FINANCE: [...PASTORAL_EXECUTIVE_ROLES, ...ADMIN_FINANCE_ROLES, ROLES.DEMO],
+  MANAGE_FINANCE: [...PASTORAL_EXECUTIVE_ROLES, ROLES.FINANCE_OFFICER, ROLES.FINANCE_TEAM],
+  MANAGE_ATTENDANCE: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  MARK_ATTENDANCE: [...ALL_AUTHENTICATED_ROLES],
+  VIEW_FINANCE_DESK: [...PASTORAL_EXECUTIVE_ROLES, ...ADMIN_FINANCE_ROLES, ROLES.DEMO],
+  VIEW_REPORTS: [...PASTORAL_EXECUTIVE_ROLES, ...ADMIN_FINANCE_ROLES, ROLES.DEMO],
+  CONVERT_VISITORS: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  MANAGE_MINISTRIES: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  MANAGE_SETTINGS: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ROLES.DEMO],
 };
 
-const ALL_ROLES = Object.values(ROLES);
-const STAFF_ROLES = [ROLES.SUPER_ADMIN, ROLES.PASTOR];
-const TAB_ROLES = {
-  home: ALL_ROLES,
-  profile: ALL_ROLES,
-  reports: ALL_ROLES,
-  help: ALL_ROLES,
-  people: STAFF_ROLES.concat(ROLES.LEADER),
-  church: STAFF_ROLES.concat(ROLES.LEADER),
-  connect: STAFF_ROLES.concat(ROLES.LEADER),
-  finance: PERMISSIONS.VIEW_GIVING_PORTAL,
-  members: STAFF_ROLES.concat(ROLES.LEADER),
-  visitors: PERMISSIONS.CONVERT_VISITOR,
-  ministries: STAFF_ROLES.concat(ROLES.LEADER),
-  events: STAFF_ROLES.concat(ROLES.LEADER),
-  service_plans: STAFF_ROLES.concat(ROLES.LEADER),
-  livestream: STAFF_ROLES.concat(ROLES.LEADER),
-  broadcast: STAFF_ROLES.concat(ROLES.LEADER),
-  prayer: STAFF_ROLES.concat(ROLES.LEADER),
-  bible: STAFF_ROLES.concat(ROLES.LEADER)
+export const TAB_ROLES = {
+  home: [...ALL_AUTHENTICATED_ROLES],
+  people: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  members: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  visitors: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.DEMO],
+  ministries: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.WORSHIP_TEAM, ROLES.DEMO],
+  church: [...ALL_AUTHENTICATED_ROLES],
+  finance: [...PASTORAL_EXECUTIVE_ROLES, ...ADMIN_FINANCE_ROLES, ROLES.AREA_LEADER, ROLES.FELLOWSHIP_LEADER, ROLES.WORSHIP_TEAM, ROLES.MEMBER, ROLES.DEMO],
+  events: [...ALL_AUTHENTICATED_ROLES],
+  service_plans: [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES, ROLES.WORSHIP_TEAM, ROLES.DEMO],
+  certificates: [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR, ROLES.PASTOR, ROLES.BRANCH_PASTOR, ROLES.ADMIN_STAFF, ROLES.DEMO],
+  connect: [...ALL_AUTHENTICATED_ROLES],
+  livestream: [...ALL_AUTHENTICATED_ROLES],
+  broadcast: [
+    ROLES.SUPER_ADMIN,
+    ROLES.SENIOR_PASTOR,
+    ROLES.PASTOR,
+    ROLES.BRANCH_PASTOR,
+    ROLES.ASST_PASTOR,
+    ROLES.ADMIN_STAFF,
+    ROLES.AREA_LEADER,
+    ROLES.FELLOWSHIP_LEADER,
+    ROLES.DEMO
+  ],
+  prayer: [...ALL_AUTHENTICATED_ROLES],
+  polling: [...ALL_AUTHENTICATED_ROLES],
+  bible: [...ALL_AUTHENTICATED_ROLES],
 };
-
-const RESTRICTED_SUB_TABS = {
-  vault: STAFF_ROLES,
-  cloud: STAFF_ROLES,
-  finance: STAFF_ROLES,
-  payroll: STAFF_ROLES,
-  income: STAFF_ROLES,
-  expense: STAFF_ROLES,
-  staff: STAFF_ROLES,
-  ministry: STAFF_ROLES,
-  assets: STAFF_ROLES,
-  account: ALL_ROLES,
-  theme: ALL_ROLES
-};
-
-export function hasPermission(role, permission) {
-  return Boolean(PERMISSIONS[permission]?.includes(role));
-}
 
 export function canAccessTab(role, tabId) {
-  return Boolean(TAB_ROLES[tabId]?.includes(role));
+  if (!tabId) return false;
+  const allowed = TAB_ROLES[tabId];
+  if (!allowed) return true;
+  return allowed.includes(role);
 }
 
-export function isRestrictedSubTab(role, subTabId) {
-  return !RESTRICTED_SUB_TABS[subTabId]?.includes(role);
+export function hasPermission(role, permissionKey) {
+  if (!role || !permissionKey) return false;
+  const allowed = PERMISSIONS[permissionKey];
+  if (!allowed) return false;
+  return allowed.includes(role);
+}
+
+const ADMIN_SETTINGS_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.SENIOR_PASTOR,
+  ROLES.PASTOR,
+  ROLES.ADMIN_STAFF
+];
+
+const SETTINGS_TAB_ROLES = {
+  profile:       [...ALL_AUTHENTICATED_ROLES],
+  language:      [...ALL_AUTHENTICATED_ROLES],
+  theme:         [...ALL_AUTHENTICATED_ROLES],
+  church_config: [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR, ROLES.PASTOR, ROLES.FINANCE_OFFICER, ROLES.FINANCE_TEAM],
+  vault:         [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR, ROLES.PASTOR, ROLES.ADMIN_STAFF],
+  cloud:         [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR, ROLES.PASTOR, ROLES.ADMIN_STAFF],
+  ministry:      [...PASTORAL_EXECUTIVE_ROLES, ROLES.ADMIN_STAFF, ...MINISTRY_LEADER_ROLES],
+  staff:         [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR],
+  security:      [...ALL_AUTHENTICATED_ROLES],
+  help:          [...ALL_AUTHENTICATED_ROLES],
+  account:       [...ALL_AUTHENTICATED_ROLES],
+};
+
+export function hasAdminSettingsAccess(role) {
+  return ADMIN_SETTINGS_ROLES.includes(role);
+}
+
+export function isRestrictedSubTab(role, tabId) {
+  if (!tabId) return false;
+  const allowed = SETTINGS_TAB_ROLES[tabId];
+  if (!allowed) return false;
+  return !allowed.includes(role);
+}
+
+export function getDashboardModules(userSession = {}) {
+  const primaryRole = userSession?.role || ROLES.MEMBER;
+  const categories = Array.isArray(userSession?.categories) ? userSession.categories : [];
+  const activeRoles = new Set([primaryRole, ...categories].filter(Boolean));
+
+  const hasAny = (list) => list.some(r => activeRoles.has(r));
+
+  const showExecutiveMetrics = hasAny([...PASTORAL_EXECUTIVE_ROLES, ROLES.DEMO]);
+  const showAdminDesk = hasAny([ROLES.ADMIN_STAFF, ROLES.FINANCE_OFFICER, ROLES.FINANCE_TEAM]);
+  const showTreasuryCard = hasAny([...PASTORAL_EXECUTIVE_ROLES, ...ADMIN_FINANCE_ROLES, ROLES.DEMO]);
+  const showMinistryDesk = hasAny([...MINISTRY_LEADER_ROLES, ROLES.DEMO]);
+  const showWorshipDesk = hasAny([ROLES.WORSHIP_TEAM, ROLES.DEMO]);
+  const showMemberPortal =
+    hasAny([ROLES.MEMBER, ROLES.VIEWER]) ||
+    (!showExecutiveMetrics && !showAdminDesk && !showMinistryDesk && !showWorshipDesk);
+
+  return {
+    showExecutiveMetrics,
+    showAdminDesk,
+    showTreasuryCard,
+    showMinistryDesk,
+    showWorshipDesk,
+    showMemberPortal
+  };
 }

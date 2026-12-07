@@ -245,32 +245,54 @@ export function normalizeVisitorStage(stage) {
 }
 
 function visitorFromRow(row = {}) {
+  const stage = normalizeVisitorStage(row.pipeline_stage || row.stage);
   return {
     ...row,
     id: String(row.id || ''),
     name: row.name || '',
     phone: row.phone || '',
     area: row.area || '',
-    invitedBy: row.invited_by || row.invitedBy || '',
-    stage: normalizeVisitorStage(row.stage),
-    visitDate: row.visit_date || row.visitDate || '',
-    notes: row.notes || '',
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    gps_coordinates: row.gps_coordinates || null,
+    maps_url: row.maps_url || '',
+    invitedBy: row.invited_by || row.invitedBy || row.raw_payload?.invitedBy || '',
+    pipeline_stage: stage,
+    call_notes: row.call_notes ?? row.notes ?? '',
+    home_visit_date: row.home_visit_date || row.visit_date || row.visitDate || null,
+    assigned_leader: row.assigned_leader || row.assigned_leader_name || '',
+    is_converted: Boolean(row.is_converted || stage === 'CONVERTED'),
+    converted_member_id: row.converted_member_id || null,
+    converted_at: row.converted_at || null,
     updated_at: row.updated_at || null
   };
 }
 
 function visitorToRow(visitor = {}) {
+  const stage = normalizeVisitorStage(visitor.pipeline_stage || visitor.stage);
+  const parsedLat = visitor.latitude != null && visitor.latitude !== '' ? Number(visitor.latitude) : null;
+  const parsedLng = visitor.longitude != null && visitor.longitude !== '' ? Number(visitor.longitude) : null;
+  const validCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
+
   const row = {
     id: String(visitor.id || ''),
     name: visitor.name || '',
     phone: visitor.phone || '',
     area: visitor.area || '',
-    invited_by: visitor.invitedBy || visitor.invited_by || '',
-    stage: normalizeVisitorStage(visitor.stage),
-    visit_date: visitor.visitDate || visitor.visit_date || null,
-    notes: visitor.notes || ''
+    latitude: validCoords ? parsedLat : null,
+    longitude: validCoords ? parsedLng : null,
+    gps_coordinates: visitor.gps_coordinates || (validCoords ? `${parsedLat}, ${parsedLng}` : null),
+    maps_url: visitor.maps_url || (validCoords ? `https://www.google.com/maps/dir/?api=1&destination=${parsedLat},${parsedLng}` : ''),
+    pipeline_stage: stage,
+    call_notes: visitor.call_notes ?? visitor.notes ?? null,
+    home_visit_date: visitor.home_visit_date || visitor.visitDate || visitor.visit_date || null,
+    assigned_leader: visitor.assigned_leader || null,
+    is_converted: Boolean(visitor.is_converted || stage === 'CONVERTED'),
+    converted_member_id: visitor.converted_member_id || null,
+    converted_at: visitor.converted_at || null,
+    raw_payload: visitor,
+    updated_at: visitor.updated_at || new Date().toISOString()
   };
-  if (visitor.updated_at) row.updated_at = visitor.updated_at;
   return row;
 }
 

@@ -45,6 +45,12 @@ export function sanitizeMemberPayload(raw = {}) {
   delete cleanedRawPayload.emergency_contact;
   delete cleanedRawPayload.emergencyContact;
 
+  const cleanNumber = (val) => {
+    if (val === '' || val === null || val === undefined) return null;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : null;
+  };
+
   // Build sanitized top-level record
   const sanitized = {
     id: String(raw.id || raw.memberId || `MBR-${Date.now()}`),
@@ -66,7 +72,10 @@ export function sanitizeMemberPayload(raw = {}) {
     campus: raw.campus || 'Main Sanctuary',
     area: raw.area || 'Koduvai',
     address: (raw.address || '').trim() || null,
+    latitude: cleanNumber(raw.latitude ?? raw.gps_coordinates?.latitude),
+    longitude: cleanNumber(raw.longitude ?? raw.gps_coordinates?.longitude),
     gps_coordinates: raw.gps_coordinates || raw.gpsCoordinates || null,
+    maps_url: (raw.maps_url || raw.mapsUrl || '').trim() || null,
     is_baptized: isBaptized,
     baptism_date: isBaptized ? cleanDate(raw.baptism_date || raw.baptismDate) : null,
     is_anointed: isAnointed,

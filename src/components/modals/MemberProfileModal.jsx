@@ -5,6 +5,7 @@ import {
   Heart, Droplets, Sparkles, Check, Users, Crown
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import HomeGpsPicker from '../common/HomeGpsPicker';
 
 const TALENT_PRESETS = [
   'Worship Team & Vocals',
@@ -202,6 +203,12 @@ export default function MemberProfileModal({
       return;
     }
 
+    // Mandatory Home GPS / Google Map Pin Rule
+    if (!formData.gps_coordinates || !String(formData.gps_coordinates).includes(',')) {
+      alert('Mandatory Home GPS / Google Map Pin is required for pastoral home visits.');
+      return;
+    }
+
     const existingPayload = typeof formData.raw_payload === 'string'
       ? JSON.parse(formData.raw_payload)
       : formData.raw_payload || {};
@@ -259,14 +266,14 @@ export default function MemberProfileModal({
   const clergyRecord = isClergy(formData.name, formData.household_role);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-8 px-4 select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 select-none">
       <div 
         className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity duration-300"
         onClick={onClose} 
       />
 
       <div 
-        className="relative z-10 w-full max-w-lg rounded-[32px] p-5 shadow-2xl max-h-[92vh] overflow-y-auto animate-in slide-in-from-top-6 fade-in duration-300"
+        className="relative z-10 w-full max-w-lg rounded-[32px] p-5 shadow-2xl max-h-[85vh] overflow-y-auto no-scrollbar animate-in zoom-in-95 fade-in duration-300"
         style={{ 
           background: 'rgba(15, 23, 42, 0.92)',
           backdropFilter: 'blur(40px)',
@@ -487,6 +494,22 @@ export default function MemberProfileModal({
                 className="w-full px-2.5 py-1.5 rounded-xl border border-white/15 bg-white/5 text-xs focus:outline-none text-white"
               />
             </div>
+
+            <HomeGpsPicker
+              required
+              label="Home GPS / Google Map Pin"
+              value={typeof formData.gps_coordinates === 'string' ? formData.gps_coordinates : ''}
+              mapsUrl={formData.maps_url || ''}
+              onChange={(loc) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  latitude: loc.latitude,
+                  longitude: loc.longitude,
+                  gps_coordinates: loc.gps_coordinates,
+                  maps_url: loc.maps_url
+                }));
+              }}
+            />
           </div>
 
           {/* 🌟 3. Spiritual Milestone & Baptism */}

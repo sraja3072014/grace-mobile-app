@@ -82,15 +82,15 @@ export default function UserProfileEditModal({
         const { error } = await client.auth.updateUser(authChanges);
         if (error) cloudWarning = error.message;
 
-        const { error: profileError } = await client.from('profiles').upsert({
-          id: userProfile.id,
-          full_name: profile.name.trim(),
+        const { error: memberError } = await client.from('members').upsert({
+          id: String(userProfile.id),
+          name: profile.name.trim(),
           email: profile.email.trim(),
           phone: profile.mobileNumber.trim(),
-          organization_name: profile.organizationName.trim()
+          updated_at: new Date().toISOString()
         }, { onConflict: 'id' });
-        if (profileError) {
-          cloudWarning = [cloudWarning, profileError.message].filter(Boolean).join(' ');
+        if (memberError) {
+          cloudWarning = [cloudWarning, memberError.message].filter(Boolean).join(' ');
         }
       } else {
         cloudWarning = 'Profile saved on this device. Cloud profile sync requires a Supabase account.';
@@ -110,8 +110,8 @@ export default function UserProfileEditModal({
   const inputClass = 'mt-1.5 w-full rounded-xl border border-white/15 bg-black/25 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400';
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-      <button type="button" aria-label="Close profile editor" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-md" />
-      <section role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-slate-950/95 p-5 text-white shadow-2xl backdrop-blur-2xl">
+      <button type="button" aria-label="Close profile editor" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
+      <section role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" className="relative max-h-[85vh] w-full max-w-md overflow-y-auto no-scrollbar rounded-3xl border border-white/15 bg-[#10141e]/95 p-5 text-white shadow-2xl backdrop-blur-2xl">
         <header className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
           <div>
             <h2 id="profile-editor-title" className="text-lg font-black">{initialMode === 'password' ? t('change_password') : t('user_profile')}</h2>

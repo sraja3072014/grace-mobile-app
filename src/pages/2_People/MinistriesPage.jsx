@@ -1,12 +1,56 @@
 // src/pages/2_People/MinistriesPage.jsx
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Users, Home, Calendar, Award, Baby, Flame, Heart, 
-  Shield, MapPin, Navigation, KeyRound, MessageSquare, Plus, Printer, CheckCircle2 
+  Shield, MapPin, Navigation, KeyRound, MessageSquare, Plus, Printer, CheckCircle2, PhoneCall
 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
+import { getSupabase } from '../../utils/supabaseClient';
+import { ROLES } from '../../utils/accessControl';
+import { useLanguage } from '../../context/LanguageContext';
 
-export default function MinistriesPage({ theme }) {
+const CIRCUITS_CACHE_KEY = 'graceos_cottage_circuits_cache';
+
+const DEFAULT_CIRCUITS = [
+  {
+    id: 'CIRC-77102-KODU',
+    scheduled_date: new Date().toISOString().slice(0, 10),
+    time_slot: '06:30 PM',
+    area_name: 'Koduvai Central',
+    host_family_name: 'Stephen Victor Household',
+    assigned_leader: 'Senior Pastor Raja S',
+    leader_phone: '+91 98430 11223',
+    lat: 10.9982,
+    lng: 77.4526,
+    target_family_ids: [
+      { family_id: 'FAM-101', family_name: 'Stephen Victor Household', status: 'VISITED' },
+      { family_id: 'FAM-102', family_name: 'David Paul Household', status: 'SCHEDULED' }
+    ],
+    summary_notes: 'Focus on sick elderly members & thanksgiving',
+    coverage_percentage: 50,
+    status: 'IN_PROGRESS'
+  },
+  {
+    id: 'CIRC-77103-NORTH',
+    scheduled_date: new Date().toISOString().slice(0, 10),
+    time_slot: '07:30 PM',
+    area_name: 'North Zone',
+    host_family_name: 'David Paulraj Household',
+    assigned_leader: 'Elder Thomas',
+    leader_phone: '+91 98401 23456',
+    lat: 11.0168,
+    lng: 76.9558,
+    target_family_ids: [
+      { family_id: 'FAM-103', family_name: 'David Paulraj Household', status: 'VISITED' }
+    ],
+    summary_notes: 'Youth exam prayer & family blessing',
+    coverage_percentage: 100,
+    status: 'COMPLETED'
+  }
+];
+
+export default function MinistriesPage({ theme, role = ROLES.MEMBER }) {
+  const { translateLabel } = useLanguage();
   // 5 முதன்மைத் தொகுதிகளுக்கான டேப்
   const [activeTab, setActiveTab] = useState('fellowships'); // 'fellowships' | 'cottage' | 'roster' | 'attendance' | 'ordinances'
   const [activeFellowshipSub, setActiveFellowshipSub] = useState('SUNDAY_SCHOOL');
@@ -32,31 +76,86 @@ export default function MinistriesPage({ theme }) {
     { id: 'MEN-02', name: 'Bro. Andrew Selvam', role: 'Security Lead', task: 'Campus Logistics', phone: '+919840166778' }
   ];
 
-  // --- 2. காட்டேஜ் பிரேயர் தரவு (Cottage Prayer Data) ---
-  const [cottageVisits, setCottageVisits] = useState([
-    {
-      id: 'CP-101',
-      familyName: 'Stephen Victor Household',
-      timeSlot: '06:30 PM',
-      area: 'City Center',
-      address: '12, New Housing Unit, Koduvai',
-      phone: '+91 98765 43210',
-      mapLink: 'https://maps.google.com/?q=10.9822,77.3411',
-      leadPastor: 'Senior Pastor Raja S',
-      status: 'SCHEDULED'
-    },
-    {
-      id: 'CP-102',
-      familyName: 'David Paulraj Household',
-      timeSlot: '07:30 PM',
-      area: 'RS Puram',
-      address: '45, Cathedral Road, Coimbatore',
-      phone: '+91 98401 23456',
-      mapLink: 'https://maps.google.com/?q=11.0168,76.9558',
-      leadPastor: 'Elder Thomas',
-      status: 'COMPLETED'
+  // --- 2. காட்டேஜ் பிரேயர் தரவு (Cottage Area Circuits — Supabase + Local Cache) ---
+  const canManageCircuits = [ROLES.SUPER_ADMIN, ROLES.SENIOR_PASTOR, ROLES.PASTOR, ROLES.AREA_LEADER, ROLES.DEMO].includes(role);
+  const [cottageCircuits, setCottageCircuits] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CIRCUITS_CACHE_KEY) || 'null');
+      return Array.isArray(saved) && saved.length ? saved : DEFAULT_CIRCUITS;
+    } catch {
+      return DEFAULT_CIRCUITS;
     }
-  ]);
+  });
+  const [showCircuitForm, setShowCircuitForm] = useState(false);
+  const [circuitForm, setCircuitForm] = useState({
+    area_name: '',
+    host_family_name: '',
+    assigned_leader: '',
+    leader_phone: '',
+    time_slot: '07:00 PM',
+    summary_notes: ''
+  });
+
+  useEffect(() => {
+    const client = getSupabase();
+    if (!client) return undefined;
+    let active = true;
+    client
+      .from('cottage_area_circuits')
+      .select('*')
+      .order('scheduled_date', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active || error || !Array.isArray(data) || data.length === 0) return;
+        setCottageCircuits(data);
+        localStorage.setItem(CIRCUITS_CACHE_KEY, JSON.stringify(data));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleSaveCircuit = async (e) => {
+    e.preventDefault();
+    if (!circuitForm.area_name.trim() || !circuitForm.host_family_name.trim()) return;
+    const now = new Date().toISOString();
+    const newCircuit = {
+      id: `CIRC-${Date.now().toString().slice(-6)}`,
+      scheduled_date: now.slice(0, 10),
+      time_slot: circuitForm.time_slot || '07:00 PM',
+      area_name: circuitForm.area_name.trim(),
+      host_family_name: circuitForm.host_family_name.trim(),
+      assigned_leader: circuitForm.assigned_leader.trim() || 'Area Leader',
+      leader_phone: circuitForm.leader_phone.trim(),
+      target_family_ids: [],
+      summary_notes: circuitForm.summary_notes.trim(),
+      coverage_percentage: 0,
+      status: 'IN_PROGRESS',
+      created_at: now,
+      updated_at: now
+    };
+    const nextList = [newCircuit, ...cottageCircuits];
+    setCottageCircuits(nextList);
+    localStorage.setItem(CIRCUITS_CACHE_KEY, JSON.stringify(nextList));
+    setCircuitForm({ area_name: '', host_family_name: '', assigned_leader: '', leader_phone: '', time_slot: '07:00 PM', summary_notes: '' });
+    setShowCircuitForm(false);
+
+    const client = getSupabase();
+    if (client) {
+      client.from('cottage_area_circuits').upsert({
+        id: newCircuit.id,
+        scheduled_date: newCircuit.scheduled_date,
+        time_slot: newCircuit.time_slot,
+        area_name: newCircuit.area_name,
+        host_family_name: newCircuit.host_family_name,
+        assigned_leader: newCircuit.assigned_leader,
+        target_family_ids: newCircuit.target_family_ids,
+        summary_notes: newCircuit.summary_notes,
+        coverage_percentage: newCircuit.coverage_percentage,
+        status: newCircuit.status,
+        created_at: newCircuit.created_at,
+        updated_at: newCircuit.updated_at
+      }).catch(() => {});
+    }
+  };
 
   // --- 3. சண்டே ரோஸ்டர் தரவு (Sunday Roster Data) ---
   const currentRoster = {
@@ -103,7 +202,7 @@ export default function MinistriesPage({ theme }) {
       <div className="px-1">
         <h2 className="text-base font-extrabold tracking-tight flex items-center gap-1.5">
           <Baby size={18} style={{ color: theme.accent }} />
-          <span>Ministries & Liturgy Operations</span>
+          <span>{translateLabel('Ministries & Liturgy Operations')}</span>
         </h2>
         <span className="text-[11px] opacity-60 font-semibold">Cottage Visits, Fellowships, Rosters & Ordinances</span>
       </div>
@@ -290,66 +389,175 @@ export default function MinistriesPage({ theme }) {
       {activeTab === 'cottage' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold opacity-70">Scheduled Home Visits</span>
-            <button
-              type="button"
-              onClick={() => alert('New Cottage Visit Form')}
-              className="px-2.5 py-1 rounded-xl text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-              style={{ background: theme.accent }}
-            >
-              <Plus size={11} /> + Schedule
-            </button>
+            <span className="text-xs font-bold opacity-70">Cottage Area Circuits</span>
+            {canManageCircuits && (
+              <button
+                type="button"
+                onClick={() => setShowCircuitForm((prev) => !prev)}
+                className="px-2.5 py-1 rounded-xl text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer active:scale-95 transition"
+                style={{ background: theme.accent }}
+              >
+                <Plus size={11} /> {showCircuitForm ? 'Close' : 'Schedule Circuit'}
+              </button>
+            )}
           </div>
 
-          {cottageVisits.map((visit) => (
-            <GlassCard key={visit.id} theme={theme} className="p-3.5 space-y-2">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h4 className="text-xs font-extrabold">{visit.familyName}</h4>
-                    <span className="text-[9px] font-mono font-bold text-amber-500">{visit.timeSlot}</span>
+          {showCircuitForm && canManageCircuits && (
+            <GlassCard theme={theme} className="p-3.5">
+              <form onSubmit={handleSaveCircuit} className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Area / Zone (e.g. Anna Nagar)"
+                    value={circuitForm.area_name}
+                    onChange={(e) => setCircuitForm({ ...circuitForm, area_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Host Family Name"
+                    value={circuitForm.host_family_name}
+                    onChange={(e) => setCircuitForm({ ...circuitForm, host_family_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Assigned Leader"
+                    value={circuitForm.assigned_leader}
+                    onChange={(e) => setCircuitForm({ ...circuitForm, assigned_leader: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Leader Phone"
+                    value={circuitForm.leader_phone}
+                    onChange={(e) => setCircuitForm({ ...circuitForm, leader_phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="07:00 PM"
+                    value={circuitForm.time_slot}
+                    onChange={(e) => setCircuitForm({ ...circuitForm, time_slot: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Prayer focus / notes (optional)"
+                  value={circuitForm.summary_notes}
+                  onChange={(e) => setCircuitForm({ ...circuitForm, summary_notes: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl text-white text-xs font-bold active:scale-95 transition cursor-pointer"
+                  style={{ background: theme.accent }}
+                >
+                  Save Cottage Circuit
+                </button>
+              </form>
+            </GlassCard>
+          )}
+
+          {cottageCircuits.map((circuit) => {
+            const cleanPhone = (circuit.leader_phone || '').replace(/[^0-9]/g, '');
+            const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+            const mapsUrl = circuit.mapLink || `https://maps.google.com/?q=${encodeURIComponent(circuit.area_name || 'Chennai')}`;
+            const isCompleted = circuit.status === 'COMPLETED';
+            return (
+              <GlassCard key={circuit.id} theme={theme} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-xs font-extrabold">{circuit.host_family_name}</h4>
+                      <span className="text-[9px] font-mono font-bold text-amber-400">{circuit.time_slot}</span>
+                      {circuit.scheduled_date && (
+                        <span className="text-[9px] font-mono opacity-50">{circuit.scheduled_date}</span>
+                      )}
+                    </div>
+                    <span className="text-[10px] opacity-75 flex items-center gap-1 mt-0.5">
+                      <MapPin size={10} className="text-rose-400 shrink-0" /> {circuit.area_name}
+                    </span>
+                    <span className="text-[10px] opacity-60 block">Leader: {circuit.assigned_leader}</span>
+                    {circuit.summary_notes && (
+                      <p className="text-[10px] opacity-70 mt-1 italic">{circuit.summary_notes}</p>
+                    )}
                   </div>
-                  <span className="text-[10px] opacity-70 flex items-center gap-1 mt-0.5">
-                    <MapPin size={10} className="text-rose-500 shrink-0" /> {visit.address}
+
+                  <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full font-bold uppercase shrink-0 ${
+                    isCompleted ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400'
+                  }`}>
+                    {circuit.status || 'IN_PROGRESS'}
                   </span>
-                  <span className="text-[10px] opacity-60 block">Pastor: {visit.leadPastor}</span>
                 </div>
 
-                <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
-                  visit.status === 'COMPLETED' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400'
-                }`}>
-                  {visit.status}
-                </span>
-              </div>
+                {/* 1-Tap Call, WhatsApp, GPS Navigation & Mark Completed */}
+                <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/5 dark:border-white/10 text-xs flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition"
+                    >
+                      <Navigation size={11} />
+                      <span>GPS</span>
+                    </a>
+                    {cleanPhone && (
+                      <>
+                        <a
+                          href={`tel:${cleanPhone}`}
+                          className="px-2.5 py-1 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition"
+                        >
+                          <PhoneCall size={11} />
+                          <span>Call</span>
+                        </a>
+                        <a
+                          href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`Shalom! Following up on the ${circuit.area_name} Cottage Prayer Circuit hosted by ${circuit.host_family_name}.`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition"
+                        >
+                          <MessageSquare size={11} />
+                          <span>WhatsApp</span>
+                        </a>
+                      </>
+                    )}
+                  </div>
 
-              {/* GPS Navigation & Mark Completed[cite: 8] */}
-              <div className="flex items-center justify-between pt-1.5 border-t border-black/5 dark:border-white/10 text-xs">
-                {visit.mapLink ? (
-                  <a
-                    href={visit.mapLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition"
-                  >
-                    <Navigation size={11} />
-                    <span>Navigate GPS</span>
-                  </a>
-                ) : <span />}
-
-                {visit.status === 'SCHEDULED' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCottageVisits(cottageVisits.map(v => v.id === visit.id ? { ...v, status: 'COMPLETED' } : v));
-                    }}
-                    className="px-2.5 py-1 rounded-xl bg-white/10 text-[10px] font-bold flex items-center gap-1 active:scale-95 cursor-pointer"
-                  >
-                    <CheckCircle2 size={11} /> Mark Done
-                  </button>
-                )}
-              </div>
-            </GlassCard>
-          ))}
+                  {!isCompleted && canManageCircuits && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nowIso = new Date().toISOString();
+                        const updated = cottageCircuits.map((c) =>
+                          c.id === circuit.id ? { ...c, status: 'COMPLETED', coverage_percentage: 100, updated_at: nowIso } : c
+                        );
+                        setCottageCircuits(updated);
+                        localStorage.setItem(CIRCUITS_CACHE_KEY, JSON.stringify(updated));
+                        const client = getSupabase();
+                        if (client) {
+                          client
+                            .from('cottage_area_circuits')
+                            .update({ status: 'COMPLETED', coverage_percentage: 100, updated_at: nowIso })
+                            .eq('id', circuit.id)
+                            .catch(() => {});
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-xl bg-white/10 text-[10px] font-bold flex items-center gap-1 active:scale-95 cursor-pointer"
+                    >
+                      <CheckCircle2 size={11} /> Mark Done
+                    </button>
+                  )}
+                </div>
+              </GlassCard>
+            );
+          })}
         </div>
       )}
 

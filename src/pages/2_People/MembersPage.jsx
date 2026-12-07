@@ -138,7 +138,7 @@ export default function MembersPage({
   refreshTrigger = 0,
   role = ROLES.MEMBER
 }) {
-  const { t } = useTranslation();
+  const { t, translateLabel } = useTranslation();
   const canManageMembers = hasPermission(role, 'MANAGE_MEMBERS');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
@@ -861,28 +861,73 @@ export default function MembersPage({
         </div>
       )}
 
-      {/* 1. Header Bar */}
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-extrabold tracking-tight">Believers & Families</h2>
+      {/* 1. Header Bar (2-Row Mobile-First Layout) */}
+      <div className="space-y-2 px-1">
+        {/* Row 1: Title + Always-Visible + Register Button */}
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold tracking-tight truncate">{translateLabel('Believers & Families')}</h2>
+
+          {canManageMembers && (
             <button
-              type="button" 
+              type="button"
+              onClick={() => {
+                if (onAddNewMember) {
+                  onAddNewMember();
+                  return;
+                }
+                setEditingFamilyId(null);
+                setHeadForm({
+                  name: '',
+                  gender: 'Male',
+                  dob: '',
+                  phone: '',
+                  email: '',
+                  area: 'Koduvai',
+                  address: '',
+                  campus: 'Main Sanctuary',
+                  bloodGroup: 'O+',
+                  weddingAnniversary: '',
+                  baptismDate: '',
+                  holySpiritBaptism: false,
+                  emergencyContact: '',
+                  ministryTalents: 'Worship Team & Vocals'
+                });
+                setInitialMembers([]);
+                setIsHeadModalOpen(true);
+              }}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-white text-xs font-bold shadow-md active:scale-95 transition cursor-pointer"
+              style={{ background: theme.accent }}
+            >
+              <UserPlus size={14} />
+              <span>+ Register</span>
+            </button>
+          )}
+        </div>
+
+        {/* Row 2: Compact Count, Sync Status Pill & Synchronize Button */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] opacity-65 font-semibold">
+            {normalizedFamilies.length} Families &bull; {totalSouls} Active Souls
+          </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
               onClick={() => { refreshData(); resync(); }}
-              className={`flex items-center gap-1.5 text-[9px] font-mono px-2.5 py-1 rounded-full border cursor-pointer transition ${
-                !isOnline 
-                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' 
-                  : isRealtimeConnected 
+              className={`flex items-center gap-1 text-[9px] font-mono px-2 py-1 rounded-full border cursor-pointer transition ${
+                !isOnline
+                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  : isRealtimeConnected
                     ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                    : isCloudSynced 
-                      ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30' 
+                    : isCloudSynced
+                      ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
                       : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
               }`}
             >
               {!isOnline ? (
                 <>
-                  <WifiOff size={11} />
-                  <span>Offline Vault</span>
+                  <WifiOff size={10} />
+                  <span>Offline</span>
                 </>
               ) : isRealtimeConnected ? (
                 <>
@@ -899,63 +944,22 @@ export default function MembersPage({
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={handleBidirSync}
+              disabled={isSyncing || !isOnline}
+              title="Two-way sync with Supabase"
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isSyncing
+                  ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
+                  : 'bg-white/8 border-white/10 hover:bg-white/15'
+              }`}
+            >
+              <RefreshCw size={11} className={isSyncing ? 'animate-spin' : ''} />
+              <span>{isSyncing ? 'Syncing…' : 'Synchronize'}</span>
+            </button>
           </div>
-          <span className="text-[11px] opacity-60 font-semibold">
-            {normalizedFamilies.length} Families • {totalSouls} Active Souls
-          </span>
-        </div>
-
-        {/* 🔄 Sync + Register Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Bidirectional Sync Button */}
-          <button
-            type="button"
-            onClick={handleBidirSync}
-            disabled={isSyncing || !isOnline}
-            title="Two-way sync with Supabase"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold border transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-              isSyncing
-                ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
-                : 'bg-white/8 border-white/10 hover:bg-white/15'
-            }`}
-          >
-            <RefreshCw size={13} className={isSyncing ? "animate-spin" : ""} />
-            <span>{isSyncing ? "Syncing…" : "Synchronize"}</span>
-          </button>
-
-          {canManageMembers && <button
-          type="button"
-          onClick={() => {
-            if (onAddNewMember) {
-              onAddNewMember();
-              return;
-            }
-            setEditingFamilyId(null);
-            setHeadForm({
-              name: '',
-              gender: 'Male',
-              dob: '',
-              phone: '',
-              email: '',
-              area: 'Koduvai',
-              address: '',
-              campus: 'Main Sanctuary',
-              bloodGroup: 'O+',
-              weddingAnniversary: '',
-              baptismDate: '',
-              holySpiritBaptism: false,
-              emergencyContact: '',
-              ministryTalents: 'Worship Team & Vocals'
-            });
-            setInitialMembers([]);
-            setIsHeadModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-white text-xs font-bold shadow-md active:scale-95 transition cursor-pointer"
-          style={{ background: theme.accent }}
-        >
-          <UserPlus size={14} />
-          <span>+ Register Family</span>
-          </button>}
         </div>
       </div>
 

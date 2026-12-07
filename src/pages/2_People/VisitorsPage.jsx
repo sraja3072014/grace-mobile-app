@@ -5,6 +5,7 @@ import {
   MapPin, ArrowRight, UserCheck, Search, CheckCircle2, Trash2
 } from 'lucide-react';
 import GlassCard from '../../components/common/GlassCard';
+import HomeGpsPicker from '../../components/common/HomeGpsPicker';
 import { batchUpsertMembers } from '../../services/memberService';
 import { batchUpsertVisitors, cacheVisitors, getCachedVisitors, normalizeVisitorStage, syncVisitors } from '../../services/syncEngine';
 import { sanitizeMemberPayload } from '../../utils/schemaSanitizer';
@@ -12,6 +13,13 @@ import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { hasPermission, ROLES } from '../../utils/accessControl';
 
 const createRecordId = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
+
+const CARE_LEADERS = [
+  { id: 'ldr-raja', name: 'Pastor Raja S (Senior Pastor)' },
+  { id: 'ldr-mohan', name: 'Rev. Mohan K (Asst. Pastor)' },
+  { id: 'ldr-caleb', name: 'Bro. Caleb (Area Leader)' },
+  { id: 'ldr-esther', name: 'Sis. Esther (Cell Leader)' }
+];
 
 export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
   const [activeSubTab, setActiveSubTab] = useState('pipeline'); // 'pipeline' | 'register'
@@ -24,7 +32,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
   }, []);
 
   const [visitors, setVisitors] = useState(() => getCachedVisitors());
-  const canConvertVisitor = hasPermission(role, 'CONVERT_VISITOR');
+  const canConvertVisitor = hasPermission(role, 'CONVERT_VISITORS') || hasPermission(role, 'CONVERT_VISITOR');
 
   useEffect(() => {
     cacheVisitors(visitors);
@@ -47,9 +55,9 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     tables: ['visitors'],
     onInsert: row => setVisitors(current => current.some(visitor => visitor.id === String(row.id))
       ? current
-      : [{ ...row, stage: normalizeVisitorStage(row.stage), invitedBy: row.invited_by || row.invitedBy, visitDate: row.visit_date || row.visitDate }, ...current]),
+      : [{ ...row, pipeline_stage: normalizeVisitorStage(row.pipeline_stage || row.stage), invitedBy: row.invited_by || row.invitedBy || '', home_visit_date: row.home_visit_date || row.visit_date || null, call_notes: row.call_notes ?? row.notes ?? '', assigned_leader: row.assigned_leader || '' }, ...current]),
     onUpdate: row => setVisitors(current => current.map(visitor => visitor.id === String(row.id)
-      ? { ...visitor, ...row, stage: normalizeVisitorStage(row.stage), invitedBy: row.invited_by || row.invitedBy || visitor.invitedBy, visitDate: row.visit_date || row.visitDate || visitor.visitDate }
+      ? { ...visitor, ...row, pipeline_stage: normalizeVisitorStage(row.pipeline_stage || row.stage), invitedBy: row.invited_by || row.invitedBy || visitor.invitedBy, home_visit_date: row.home_visit_date || row.visit_date || visitor.home_visit_date, call_notes: row.call_notes ?? row.notes ?? visitor.call_notes, assigned_leader: row.assigned_leader ?? visitor.assigned_leader }
       : visitor)),
     onDelete: row => setVisitors(current => current.filter(visitor => visitor.id !== String(row.id))),
     onSync: () => {
@@ -66,7 +74,11 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     area: '',
     address: '',
     invitedBy: '',
-    notes: ''
+    notes: '',
+    latitude: null,
+    longitude: null,
+    gps_coordinates: '',
+    maps_url: ''
   });
 
   const stagesList = [
@@ -87,14 +99,39 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     window.open(`https://api.whatsapp.com/send?phone=${formatted}&text=${encodeURIComponent(message)}`, '_blank');
   };
 
+  const handleAllocateLeader = (visitorId, leaderName) => {
+    const updatedVisitors = visitors.map(v => {
+      if (v.id !== visitorId) return v;
+      return {
+        ...v,
+        assigned_leader: leaderName || null,
+        updated_at: new Date().toISOString()
+      };
+    });
+    setVisitors(updatedVisitors);
+    const changed = updatedVisitors.find(v => v.id === visitorId);
+    if (changed) {
+      showToast(leaderName ? `Allocated to ${leaderName}` : 'Care allocation cleared');
+      batchUpsertVisitors([changed]).catch(() => {});
+    }
+  };
+
   // 2. அடுத்த கட்ட பைப்லைனுக்கு நகர்த்துதல் (Advance Stage)
   const handleAdvanceStage = (visitorId) => {
     const stageKeys = ['1ST_VISIT', 'LEADER_CALLED', 'HOME_VISITED'];
     const updatedVisitor = visitors.find(visitor => visitor.id === visitorId);
     if (!updatedVisitor) return;
-    const currIdx = stageKeys.indexOf(updatedVisitor.stage);
-    const nextStage = currIdx < stageKeys.length - 1 ? stageKeys[currIdx + 1] : updatedVisitor.stage;
-    const changedVisitor = { ...updatedVisitor, stage: nextStage, updated_at: new Date().toISOString() };
+    const currentStage = updatedVisitor.pipeline_stage || updatedVisitor.stage || '1ST_VISIT';
+    const currIdx = stageKeys.indexOf(currentStage);
+    const nextStage = currIdx < stageKeys.length - 1 ? stageKeys[currIdx + 1] : currentStage;
+    const changedVisitor = {
+      ...updatedVisitor,
+      pipeline_stage: nextStage,
+      ...(nextStage === 'HOME_VISITED' && !updatedVisitor.home_visit_date
+        ? { home_visit_date: new Date().toISOString() }
+        : {}),
+      updated_at: new Date().toISOString()
+    };
     const updated = visitors.map(visitor => visitor.id === visitorId ? changedVisitor : visitor);
     setVisitors(updated);
     showToast('Soul Care Stage advanced successfully!');
@@ -111,12 +148,14 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
     let memberCreated = false;
 
     try {
-      if (visitor.stage !== 'HOME_VISITED') {
+      const currentStage = visitor.pipeline_stage || visitor.stage;
+      if (currentStage !== 'HOME_VISITED') {
         throw new Error('A visitor must complete the home-visit stage before conversion.');
       }
 
       const generatedMemberId = createRecordId('MEM');
       const generatedFamilyId = createRecordId('FAM');
+      const nowIso = new Date().toISOString();
       const memberRecord = sanitizeMemberPayload({
         id: generatedMemberId,
         family_id: generatedFamilyId,
@@ -124,8 +163,11 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
         phone: visitor.phone,
         area: visitor.area || 'Koduvai',
         address: visitor.address || visitor.area || '',
+        latitude: visitor.latitude ?? null,
+        longitude: visitor.longitude ?? null,
         gps_coordinates: visitor.gps_coordinates || visitor.gpsCoordinates || null,
-        household_role: 'Head of Family',
+        maps_url: visitor.maps_url || '',
+        household_role: 'HEAD',
         status: 'Active',
         campus: 'Main Sanctuary',
         ministry_talents: ['Prayer Team']
@@ -134,7 +176,14 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
       await batchUpsertMembers([memberRecord]);
       memberCreated = true;
 
-      const convertedVisitor = { ...visitor, stage: 'CONVERTED', updated_at: new Date().toISOString() };
+      const convertedVisitor = {
+        ...visitor,
+        pipeline_stage: 'CONVERTED',
+        is_converted: true,
+        converted_member_id: generatedMemberId,
+        converted_at: nowIso,
+        updated_at: nowIso
+      };
       const updated = visitors.map(v => v.id === visitor.id ? convertedVisitor : v);
       setVisitors(updated);
       await batchUpsertVisitors([convertedVisitor]);
@@ -160,9 +209,13 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
       area: regForm.area.trim() || 'Koduvai',
       address: regForm.address.trim(),
       invitedBy: regForm.invitedBy.trim() || 'Self Walk-in',
-      stage: '1ST_VISIT',
-      visitDate: new Date().toISOString().slice(0, 10),
-      notes: regForm.notes.trim() || 'First time visitor.',
+      pipeline_stage: '1ST_VISIT',
+      home_visit_date: null,
+      call_notes: regForm.notes.trim() || 'First time visitor.',
+      assigned_leader: null,
+      is_converted: false,
+      converted_member_id: null,
+      converted_at: null,
       updated_at: new Date().toISOString()
     };
 
@@ -195,7 +248,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
   const filteredVisitors = visitors.filter(v => {
     const q = searchQuery.toLowerCase();
     const matchesSearch = v.name.toLowerCase().includes(q) || v.phone.includes(q) || v.area.toLowerCase().includes(q);
-    const matchesStage = activeStageFilter === 'ALL' || v.stage === activeStageFilter;
+    const matchesStage = activeStageFilter === 'ALL' || (v.pipeline_stage || v.stage) === activeStageFilter;
     return matchesSearch && matchesStage;
   });
 
@@ -314,6 +367,14 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
               />
             </div>
 
+            <HomeGpsPicker
+              required={false}
+              label="Pin Visitor Home on Map"
+              value={regForm.gps_coordinates}
+              mapsUrl={regForm.maps_url}
+              onChange={(loc) => setRegForm((prev) => ({ ...prev, ...loc }))}
+            />
+
             <div>
               <label className="text-[10px] font-bold block mb-1">Prayer Request / Care Notes</label>
               <textarea
@@ -391,7 +452,9 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
           {/* Seeker List Cards */}
           <div className="space-y-2.5">
             {filteredVisitors.map((v) => {
-              const currentStageObj = stagesList.find(s => s.id === v.stage) || stagesList[0];
+              const vStage = v.pipeline_stage || v.stage || '1ST_VISIT';
+              const vNotes = v.call_notes ?? v.notes ?? '';
+              const currentStageObj = stagesList.find(s => s.id === vStage) || stagesList[0];
 
               return (
                 <GlassCard key={v.id} theme={theme} className="p-3.5 space-y-2.5">
@@ -415,11 +478,29 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
                   </div>
 
                   {/* Prayer Request Notes */}
-                  {v.notes && (
+                  {vNotes && (
                     <p className="text-[11px] opacity-80 italic bg-black/5 dark:bg-white/5 p-2 rounded-xl border border-white/20">
-                      "{v.notes}"
+                      &ldquo;{vNotes}&rdquo;
                     </p>
                   )}
+
+                  {/* Care Allocation Selector */}
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/[0.03] border border-white/10">
+                    <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                      Care Assigned:
+                    </span>
+                    <select
+                      value={v.assigned_leader || ''}
+                      onChange={(e) => handleAllocateLeader(v.id, e.target.value)}
+                      aria-label={`Allocate care for ${v.name}`}
+                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-[10px] font-bold text-cyan-300 truncate"
+                    >
+                      <option value="">Unassigned (Select Leader)</option>
+                      {CARE_LEADERS.map(l => (
+                        <option key={l.id} value={l.name}>{l.name}</option>
+                      ))}
+                    </select>
+                  </div>
 
                   {/* Action Controls: WhatsApp, Phone Call & Advance */}
                   <div className="flex items-center justify-between pt-1 border-t border-black/5 dark:border-white/10">
@@ -455,7 +536,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
                     </div>
 
                     {/* Stage 4: Make Member or Advance Stage or Already Converted */}
-                    {v.stage === 'HOME_VISITED' && canConvertVisitor ? (
+                    {vStage === 'HOME_VISITED' && canConvertVisitor ? (
                       <button
                         type="button"
                         onClick={() => handleConvertToMember(v)}
@@ -464,7 +545,7 @@ export default function VisitorsPage({ theme, role = ROLES.MEMBER }) {
                         <UserCheck size={13} />
                         <span>Make Member</span>
                       </button>
-                    ) : v.stage === 'CONVERTED' ? (
+                    ) : vStage === 'CONVERTED' ? (
                       <span className="px-2.5 py-1 rounded-xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-bold flex items-center gap-1">
                         <CheckCircle2 size={11} />
                         <span>Converted</span>

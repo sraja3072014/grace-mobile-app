@@ -33,6 +33,8 @@ function toSafeUser(user) {
   });
   if (typeof user.baptized === 'boolean') safeUser.baptized = user.baptized;
   if (Array.isArray(user.ministries)) safeUser.ministries = user.ministries.filter(item => typeof item === 'string');
+  const rawCategories = Array.isArray(user.categories) ? user.categories : metadata.categories;
+  if (Array.isArray(rawCategories)) safeUser.categories = rawCategories.filter(item => typeof item === 'string');
   if (Array.isArray(user.familyMembers)) safeUser.familyMembers = user.familyMembers.filter(item => item && typeof item === 'object');
   return safeUser;
 }
@@ -54,6 +56,7 @@ export function getActiveSession() {
         .reduce((fields, field) => typeof parsed[field] === 'string' ? { ...fields, [field]: parsed[field] } : fields, {})),
       ...(typeof parsed.baptized === 'boolean' ? { baptized: parsed.baptized } : {}),
       ...(Array.isArray(parsed.ministries) ? { ministries: parsed.ministries.filter(item => typeof item === 'string') } : {}),
+      ...(Array.isArray(parsed.categories) ? { categories: parsed.categories.filter(item => typeof item === 'string') } : {}),
       ...(Array.isArray(parsed.familyMembers) ? { familyMembers: parsed.familyMembers.filter(item => item && typeof item === 'object') } : {}),
       ...(parsed.isDemoMode === true ? { isDemoMode: true } : {})
     };

@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getSupabase, isVaultConfigured } from '../utils/supabaseClient';
 import { deleteHousehold, fetchAllMembers } from '../services/memberService';
+import { sanitizeMemberPayload } from '../utils/schemaSanitizer';
 
 export function useVaultStorage(tableName, initialFallbackData = []) {
   const [data, setData] = useState(() => {
@@ -127,6 +128,21 @@ export function useVaultStorage(tableName, initialFallbackData = []) {
       if (client) {
         try {
           const exactPayload = updatedData.map((item, idx) => {
+            if (tableName === 'members') {
+              const head = item.headMember || item;
+              const famId = String(item.familyId || item.family_id || item.id || `FAM-${idx + 101}`);
+              const famName = item.familyName || item.family_name || `${head.name || 'Believer'} & Household`;
+              return sanitizeMemberPayload({
+                ...head,
+                id: String(head.id || item.id || famId),
+                family_id: famId,
+                family_name: famName,
+                head_name: head.name || item.head_name || 'Believer',
+                campus: item.campus || head.campus || 'Main Sanctuary',
+                raw_payload: typeof item === 'object' && item !== null ? item : {}
+              });
+            }
+
             const head = item.headMember || {};
             const famId = String(item.familyId || item.id || `FAM-${idx + 101}`);
             const famName = item.familyName || `${head.name || 'Believer'} & Household`;
@@ -141,7 +157,7 @@ export function useVaultStorage(tableName, initialFallbackData = []) {
               head_name: headName,
               phone: phone,
               campus: campus,
-              raw_payload: typeof item === 'string' ? item : JSON.stringify(item),
+              raw_payload: typeof item === 'object' && item !== null ? item : {},
               updated_at: new Date().toISOString()
             };
           });

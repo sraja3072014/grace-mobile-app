@@ -2,16 +2,18 @@ import {
   getTranslation as getExistingTranslation,
   translations as existingTranslations
 } from '../i18n/translations.js';
+import {
+  COUNTRY_LANGUAGE_CATALOG,
+  ALL_SUPPORTED_LANGUAGES,
+  translateUiLabel
+} from './i18nLabels.js';
 
-export const AVAILABLE_LANGUAGES = [
-  { code: 'en', name: 'English', nativeName: 'English' },
-  { code: 'ta', name: 'தமிழ்', nativeName: 'தமிழ்' },
-  { code: 'hi', name: 'हिन्दी', nativeName: 'हिन्दी' },
-  { code: 'es', name: 'Español', nativeName: 'Español' }
-];
-
-export const LANGUAGE_STORAGE_KEY = 'graceos_locale';
+export const COUNTRY_STORAGE_KEY = 'grace_country';
+export const COUNTRY_LANGUAGE_MAP = COUNTRY_LANGUAGE_CATALOG;
+export const AVAILABLE_LANGUAGES = ALL_SUPPORTED_LANGUAGES;
+export const LANGUAGE_STORAGE_KEY = 'grace_language';
 export const SUPPORTED_LANGUAGES = AVAILABLE_LANGUAGES.map(language => language.code);
+export { translateUiLabel };
 
 const uiTranslations = {
   en: {
@@ -301,13 +303,18 @@ const keyAliases = {
   'common.live': 'live', 'common.updatedLive': 'live'
 };
 
-export function getTranslation(language, key, variables = {}) {
+export function getTranslation(language, key, variablesOrFallback = {}) {
   const locale = SUPPORTED_LANGUAGES.includes(language) ? language : 'en';
   const normalizedKey = keyAliases[key] || key.replace(/\./g, '_');
-  const value = uiTranslations[locale][normalizedKey]
+  const fallbackText = typeof variablesOrFallback === 'string' ? variablesOrFallback : null;
+  const variables = typeof variablesOrFallback === 'object' && variablesOrFallback !== null ? variablesOrFallback : {};
+
+  const value = uiTranslations[locale]?.[normalizedKey]
     ?? extraTranslations[locale]?.[normalizedKey]
     ?? getExistingTranslation(locale, key)
+    ?? translateUiLabel(locale, fallbackText || key)
     ?? getExistingTranslation('en', key)
+    ?? fallbackText
     ?? key;
   return String(value).replace(/\{(\w+)\}/g, (_, variable) => variables[variable] ?? `{${variable}}`);
 }
